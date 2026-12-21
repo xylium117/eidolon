@@ -62,6 +62,10 @@ typedef struct eid_world {
     float oxygen;               /* Atmospheric O2 fraction (nominal 0.21) */
     float co2;                  /* Atmospheric CO2 fraction (nominal 0.04) */
     float rainfall;             /* Seasonal precipitation multiplier [0.65, 1.35] */
+    float epoch_temp_offset;    /* Long-term glacial/interglacial temperature shift (deg C) */
+    float sea_level;            /* Dynamic ocean elevation threshold [0.23, 0.36] */
+    float volcanic_activity;    /* Periodic volcanic pulse intensity [0, 1] */
+    uint32_t epoch_index;       /* Current geological epoch counter */
     uint32_t last_substeps;     /* Substeps used in last diffusion update */
     double total_nutrients;     /* Cached sum of nutrient field */
     double total_carrion;       /* Cached sum of carrion field */

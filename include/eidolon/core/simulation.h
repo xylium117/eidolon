@@ -86,6 +86,10 @@ typedef struct eid_sim_stats {
     float oxygen;
     float co2;
     float rainfall;
+    float epoch_temp_offset;
+    float sea_level;
+    float volcanic_activity;
+    uint32_t epoch_index;
     float mean_generation;
     float mean_age;
     float mean_speed;

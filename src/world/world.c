@@ -106,6 +106,10 @@ static void populate_world_fields(eid_world_t* world, eid_rng_t* rng) {
     world->oxygen = 0.21f;
     world->co2 = 0.04f;
     world->rainfall = 1.0f;
+    world->epoch_temp_offset = 0.0f;
+    world->sea_level = 0.30f;
+    world->volcanic_activity = 0.0f;
+    world->epoch_index = 0U;
     world->storm_x = world->config.width * 0.25f;
     world->storm_y = world->config.height * 0.50f;
     world->storm_radius = (world->config.width < world->config.height ? world->config.width : world->config.height) * 0.16f;
@@ -351,7 +355,8 @@ eid_vec2_t eid_world_nutrient_gradient(const eid_world_t* world, float x, float 
 }
 
 float eid_world_sample_temperature(const eid_world_t* world, float x, float y) {
-    return world->temperature[eid_world_cell_index(world, x, y)] + world->seasonal_temp_offset;
+    return world->temperature[eid_world_cell_index(world, x, y)] +
+           world->seasonal_temp_offset + world->epoch_temp_offset;
 }
 
 float eid_world_sample_toxicity(const eid_world_t* world, float x, float y) {
@@ -395,7 +400,7 @@ eid_vec2_t eid_world_alarm_gradient(const eid_world_t* world, float x, float y) 
 }
 
 bool eid_world_is_water(const eid_world_t* world, float x, float y) {
-    return eid_world_sample_elevation(world, x, y) < 0.30f;
+    return eid_world_sample_elevation(world, x, y) < world->sea_level;
 }
 
 bool eid_world_is_mountain(const eid_world_t* world, float x, float y) {
@@ -504,7 +509,7 @@ float eid_world_consume_fruits(eid_world_t* world, float x, float y, float reque
 void eid_world_deposit_seed(eid_world_t* world, float x, float y, float amount) {
     if (!world || !world->shrubs || amount <= 0.0f) return;
     uint32_t idx = eid_world_cell_index(world, x, y);
-    if (world->elevation[idx] < 0.28f) return;
+    if (world->elevation[idx] < world->sea_level - 0.02f) return;
     world->shrubs[idx] = clamp_f32(world->shrubs[idx] + amount, 0.0f, world->config.max_cell_nutrient);
     world->nutrients[idx] = clamp_f32(world->nutrients[idx] + amount * 0.25f, 0.0f, world->config.max_cell_nutrient);
 }
@@ -575,6 +580,20 @@ void eid_world_update_climate(eid_world_t* world, double elapsed_time) {
     world->storm_x = wrap_f32((float)fmod(elapsed_time * 7.5 + (double)w * 0.25, (double)w), w);
     world->storm_y = wrap_f32(h * 0.5f + h * 0.32f * sinf((float)(elapsed_time * 0.045)), h);
     world->storm_radius = (w < h ? w : h) * (0.14f + 0.04f * cosf((float)(elapsed_time * 0.07)));
+
+    /* Long-term geological epochs (glacial/interglacial temperature & sea-level shifts) + volcanism */
+    float epoch_phase = (float)fmod(elapsed_time / 1800.0, 1.0);
+    float epoch_sin = sinf(epoch_phase * EID_WORLD_TWO_PI);
+    world->epoch_temp_offset = 4.5f * epoch_sin;
+    world->sea_level = clamp_f32(0.30f + 0.055f * epoch_sin, 0.23f, 0.36f);
+    world->epoch_index = (uint32_t)(elapsed_time / 900.0);
+
+    double volc_mod = fmod(elapsed_time, 450.0);
+    if (elapsed_time > 60.0 && volc_mod < 15.0) {
+        world->volcanic_activity = clamp_f32(sinf((float)(volc_mod / 15.0) * 3.14159265f), 0.0f, 1.0f);
+    } else {
+        world->volcanic_activity = 0.0f;
+    }
 }
 
 void eid_world_compute_flow(eid_world_t* world) {
@@ -735,6 +754,16 @@ void eid_world_update_secondary_fields(eid_world_t* world, float dt) {
         }
     }
     world->total_carrion = carrion_sum;
+
+    /* Periodic volcanic eruptions release localized toxicity, mineral ash nutrients, and CO2 */
+    if (world->volcanic_activity > 0.10f && dt > 0.0f) {
+        uint32_t vent_idx = (world->epoch_index * 97U + 131U) % world->cell_count;
+        float vx = ((float)(vent_idx % gw) + 0.5f) * world->cell_width;
+        float vy = ((float)(vent_idx / gw) + 0.5f) * world->cell_height;
+        paint_radial(world, world->toxicity, 1.0f, vx, vy, world->cell_width * 3.5f, 0.18f * world->volcanic_activity * dt);
+        paint_radial(world, world->nutrients, max_n, vx, vy, world->cell_width * 5.0f, 0.65f * world->volcanic_activity * dt);
+        world->co2 = clamp_f32(world->co2 + 0.0008f * world->volcanic_activity * dt, 0.02f, 0.08f);
+    }
 }
 
 void eid_world_regenerate_nutrients(eid_world_t* world, float dt) {
@@ -759,14 +788,14 @@ void eid_world_regenerate_nutrients(eid_world_t* world, float dt) {
             float storm_boost = (storm_r2 > 1.0f && (ds.x * ds.x + ds.y * ds.y) < storm_r2) ? 1.55f : 1.0f;
 
             /* Terrestrial flora on land: fast grass/nutrients + hardy shrubs + seasonal fruits */
-            if (elev >= 0.26f) {
+            if (elev >= world->sea_level - 0.04f) {
                 float n = world->nutrients[i];
                 float fertility = (0.40f + 0.85f * world->moisture[i]) * world->rainfall * storm_boost;
                 float headroom = (max_n > 0.0f) ? (1.0f - n / max_n) : 0.0f;
                 float growth = r * fertility * headroom * (n + 0.30f) * dt;
                 world->nutrients[i] = clamp_f32(n + growth, 0.0f, max_n);
 
-                if (elev >= 0.28f) {
+                if (elev >= world->sea_level - 0.02f) {
                     float sh = world->shrubs[i];
                     float sh_headroom = (max_n > 0.0f) ? (1.0f - sh / max_n) : 0.0f;
                     float sh_growth = r * 0.38f * (0.55f + 0.45f * world->moisture[i]) * sh_headroom * (sh + 0.15f) * dt;
@@ -790,7 +819,7 @@ void eid_world_regenerate_nutrients(eid_world_t* world, float dt) {
             sum += (double)world->nutrients[i];
 
             /* Aquatic phytoplankton in water basins */
-            if (elev < 0.34f) {
+            if (elev < world->sea_level + 0.04f) {
                 float p = world->plankton[i];
                 float headroom = (max_n > 0.0f) ? (1.0f - p / max_n) : 0.0f;
                 float pgrowth = r * 1.15f * headroom * (p + 0.35f) * dt;
@@ -836,5 +865,9 @@ uint64_t eid_world_hash(const eid_world_t* world, uint64_t hash) {
     hash = eid_hash_f32(hash, world->storm_x);
     hash = eid_hash_f32(hash, world->storm_y);
     hash = eid_hash_f32(hash, world->storm_radius);
+    hash = eid_hash_f32(hash, world->epoch_temp_offset);
+    hash = eid_hash_f32(hash, world->sea_level);
+    hash = eid_hash_f32(hash, world->volcanic_activity);
+    hash = eid_hash_u32(hash, world->epoch_index);
     return hash;
 }

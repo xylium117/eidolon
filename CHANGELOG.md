@@ -5,6 +5,20 @@ All notable changes to **Eidolon** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-21
+
+### Added — Thermodynamic Conservation, Multi-Species Flora, Circadian Torpor, Cultural Memory & Geological Epochs
+- **Thermodynamic Symbiosis & Parasitism Conservation** (`src/core/simulation.c`, `src/ecology/disturbances.c`):
+  - Enforced strict energy conservation in mutualistic symbiosis (`0.92x` transfer, non-symbiont hosts only) and macro-parasitism (`0.85x` transfer), plus total-prey Holling Type III functional response.
+- **Multi-Species Flora, Seed Dispersal & Pollination** (`eidolon/world/world.h`, `src/world/world.c`, `src/ui/gui_app.cpp`):
+  - Added hardy `shrubs` and seasonal `fruits` fields with grazer seed dispersal, symbiont pollination, and GLSL fruiting canopy rendering.
+- **Circadian Sleep, Cold Torpor & Activity Phase** (`eidolon/genetics/genome.h`, `eidolon/organism/organism.h`, `src/ui/gui_app.cpp`):
+  - Added `EID_GENE_ACTIVITY_PHASE` (33rd gene: nocturnal/crepuscular/diurnal) and `sleep_state` (`Awake`, `Sleeping`, `Torpor`) with basal ATP savings and visual dimming.
+- **Spatial Memory & Cultural Social Learning** (`eidolon/organism/organism.h`, `src/core/simulation.c`):
+  - Added food and danger spatial memories inherited vertically via `parental_care` and shared horizontally among social conspecifics.
+- **Geological Epochs, Sea-Level Shifts & Volcanism** (`eidolon/world/world.h`, `src/world/world.c`, `src/persistence/checkpoint.c`):
+  - Added long-term glacial/interglacial `epoch_temp_offset`, dynamic `sea_level` shorelines, and periodic volcanic ash/CO2 pulses persisted in `EID11` checkpoints.
+
 ## [2.2.0] - 2026-12-21
 
 ### Added — Evolving Morphology, NEAT Synapse Topology, Microbes, River Currents & Weather Fronts
@@ -93,6 +107,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Right Organism Inspector panel (lineage, age, energy bar, all 18 normalized genes histogram & table).
   - Bottom Evolution Analytics panel (live rolling plots for Population, Nutrients, Mean Generation, and Genetic Variance).
 - **Local vcpkg Dependencies Installed**: `glfw3`, `glad`, `imgui[core,glfw-binding,opengl3-binding]`, `sqlite3`.
+
+## [2.3.0] - 2026-12-21
+
+### Added — Thermodynamic Conservation, Multi-Species Flora, Circadian Torpor, Cultural Memory & Geological Epochs
+- **Thermodynamic Symbiosis & Parasitism Conservation** (`src/core/simulation.c`, `src/ecology/disturbances.c`):
+  - Enforced strict energy conservation in mutualistic symbiosis (`0.92x` transfer, non-symbiont hosts only) and macro-parasitism (`0.85x` transfer), plus total-prey Holling Type III functional response.
+- **Multi-Species Flora, Seed Dispersal & Pollination** (`eidolon/world/world.h`, `src/world/world.c`, `src/ui/gui_app.cpp`):
+  - Added hardy `shrubs` and seasonal `fruits` fields with grazer seed dispersal, symbiont pollination, and GLSL fruiting canopy rendering.
+- **Circadian Sleep, Cold Torpor & Activity Phase** (`eidolon/genetics/genome.h`, `eidolon/organism/organism.h`, `src/ui/gui_app.cpp`):
+  - Added `EID_GENE_ACTIVITY_PHASE` (33rd gene: nocturnal/crepuscular/diurnal) and `sleep_state` (`Awake`, `Sleeping`, `Torpor`) with basal ATP savings and visual dimming.
+- **Spatial Memory & Cultural Social Learning** (`eidolon/organism/organism.h`, `src/core/simulation.c`):
+  - Added food and danger spatial memories inherited vertically via `parental_care` and shared horizontally among social conspecifics.
+- **Geological Epochs, Sea-Level Shifts & Volcanism** (`eidolon/world/world.h`, `src/world/world.c`, `src/persistence/checkpoint.c`):
+  - Added long-term glacial/interglacial `epoch_temp_offset`, dynamic `sea_level` shorelines, and periodic volcanic ash/CO2 pulses persisted in `EID11` checkpoints.
 
 ## [2.2.0] - 2026-12-21
 

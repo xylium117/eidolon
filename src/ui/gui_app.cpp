@@ -65,6 +65,7 @@ uniform float u_temperature_w;
 uniform float u_carrion_w;
 uniform float u_light;
 uniform float u_time;
+uniform float u_sea_level;
 
 float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -106,7 +107,7 @@ void main() {
     float fr = clamp(texture(u_fruits_tex, v_uv).r / max(u_nutrient_scale * 0.4, 1e-4), 0.0, 1.0);
 
     // Procedural biome base: water basins (caustics) -> fertile plains -> alpine ridges
-    float water_mask = 1.0 - smoothstep(0.20, 0.32, el);
+    float water_mask = 1.0 - smoothstep(u_sea_level - 0.10, u_sea_level + 0.02, el);
     float ridge_mask = smoothstep(0.68, 0.88, el);
     float caustic = vnoise(v_uv * 28.0 + vec2(u_time * 0.25, -u_time * 0.18));
     float flora_tex = vnoise(v_uv * 42.0);
@@ -1435,6 +1436,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         glUniform1f(glGetUniformLocation(field_prog, "u_carrion_w"), w_carrion);
         glUniform1f(glGetUniformLocation(field_prog, "u_light"), sim.world.current_light);
         glUniform1f(glGetUniformLocation(field_prog, "u_time"), t_sec);
+        glUniform1f(glGetUniformLocation(field_prog, "u_sea_level"), sim.world.sea_level);
         glUniform4f(glGetUniformLocation(field_prog, "u_storm"), sim.world.storm_x, sim.world.storm_y, sim.world.storm_radius, 1.0f);
         glBindVertexArray(quad_vao);
         glDrawArrays(GL_TRIANGLES, 0, 6);
@@ -1709,13 +1711,15 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::SetNextWindowSize(ImVec2((float)fb_w - 24.0f, 212.0f), ImGuiCond_FirstUseEver);
         ImGui::Begin("Scientific Figures & Biosphere Analytics");
         ImGui::Text(
-            "Tick: %llu | Pop: %u (H:%u P:%u S:%u Sym:%u Par:%u Inf:%u) | Sp: %u | O2:%.1f%% CO2:%.2f%% | Light:%.0f%% | FPS:%.1f",
+            "Tick: %llu | Pop: %u (H:%u P:%u S:%u Sym:%u Par:%u Inf:%u) | Sp: %u | O2:%.1f%% CO2:%.2f%% | Light:%.0f%% | Epoch#%u Sea:%.2f Volc:%.0f%% | FPS:%.1f",
             (unsigned long long)sim.stats.tick,
             sim.stats.population, sim.stats.herbivore_count, sim.stats.predator_count,
             sim.stats.scavenger_count, sim.stats.symbiont_count, sim.stats.parasite_count,
             sim.stats.infected_count, sim.stats.active_species,
             sim.stats.oxygen * 100.0f, sim.stats.co2 * 100.0f,
-            sim.stats.current_light * 100.0f, ImGui::GetIO().Framerate
+            sim.stats.current_light * 100.0f,
+            sim.stats.epoch_index, sim.stats.sea_level, sim.stats.volcanic_activity * 100.0f,
+            ImGui::GetIO().Framerate
         );
 
         if (ImGui::BeginTabBar("FiguresTabBar")) {

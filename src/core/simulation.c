@@ -314,6 +314,10 @@ static void collect_statistics(eid_simulation_t* sim) {
     sim->stats.oxygen = sim->world.oxygen;
     sim->stats.co2 = sim->world.co2;
     sim->stats.rainfall = sim->world.rainfall;
+    sim->stats.epoch_temp_offset = sim->world.epoch_temp_offset;
+    sim->stats.sea_level = sim->world.sea_level;
+    sim->stats.volcanic_activity = sim->world.volcanic_activity;
+    sim->stats.epoch_index = sim->world.epoch_index;
 
     if (alive > 0U) {
         double inv = 1.0 / (double)alive;

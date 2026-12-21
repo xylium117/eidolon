@@ -1,5 +1,6 @@
 # Build outputs
 build/
+build_tests/
 build_viewer/
 out/
 bin/

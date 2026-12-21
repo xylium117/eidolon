@@ -33,7 +33,7 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
 
     eid_checkpoint_header_t hdr;
     hdr.magic = EIDOLON_CHECKPOINT_MAGIC;
-    hdr.version = 10U;
+    hdr.version = 11U;
     hdr.gene_count = EID_GENE_COUNT;
     hdr.cell_count = sim->world.cell_count;
     hdr.high_water = sim->organisms.high_water;
@@ -62,6 +62,10 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
     ok = ok && write_all(f, &sim->world.storm_x, sizeof(float), 1);
     ok = ok && write_all(f, &sim->world.storm_y, sizeof(float), 1);
     ok = ok && write_all(f, &sim->world.storm_radius, sizeof(float), 1);
+    ok = ok && write_all(f, &sim->world.epoch_temp_offset, sizeof(float), 1);
+    ok = ok && write_all(f, &sim->world.sea_level, sizeof(float), 1);
+    ok = ok && write_all(f, &sim->world.volcanic_activity, sizeof(float), 1);
+    ok = ok && write_all(f, &sim->world.epoch_index, sizeof(uint32_t), 1);
     ok = ok && write_all(f, &sim->world.oxygen, sizeof(float), 1);
     ok = ok && write_all(f, &sim->world.co2, sizeof(float), 1);
     ok = ok && write_all(f, &sim->world.rainfall, sizeof(float), 1);
@@ -139,7 +143,7 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     eid_checkpoint_header_t hdr;
     if (!read_all(f, &hdr, sizeof(hdr), 1) ||
         hdr.magic != EIDOLON_CHECKPOINT_MAGIC ||
-        hdr.version != 10U ||
+        hdr.version != 11U ||
         hdr.gene_count != EID_GENE_COUNT) {
         fclose(f);
         return EID_ERR_INVALID_ARG;
@@ -182,6 +186,10 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     ok = ok && read_all(f, &sim->world.storm_x, sizeof(float), 1);
     ok = ok && read_all(f, &sim->world.storm_y, sizeof(float), 1);
     ok = ok && read_all(f, &sim->world.storm_radius, sizeof(float), 1);
+    ok = ok && read_all(f, &sim->world.epoch_temp_offset, sizeof(float), 1);
+    ok = ok && read_all(f, &sim->world.sea_level, sizeof(float), 1);
+    ok = ok && read_all(f, &sim->world.volcanic_activity, sizeof(float), 1);
+    ok = ok && read_all(f, &sim->world.epoch_index, sizeof(uint32_t), 1);
     ok = ok && read_all(f, &sim->world.oxygen, sizeof(float), 1);
     eid_world_compute_flow(&sim->world);
     ok = ok && read_all(f, &sim->world.co2, sizeof(float), 1);
