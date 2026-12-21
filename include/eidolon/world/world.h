@@ -47,6 +47,12 @@ typedef struct eid_world {
     float* alarm_pheromone;     /* Fast-decaying danger alarm signal [0, 1] */
     float* elevation;           /* Procedural fBM terrain height [0, 1] (<0.30 = water, >0.80 = ridge) */
     float* moisture;            /* Biome moisture [0, 1] driving photosynthesis */
+    float* microbes;            /* Soil microbial decomposer biomass [0, 1] */
+    float* flow_x;              /* Downhill water/river current X [-1, 1] */
+    float* flow_y;              /* Downhill water/river current Y [-1, 1] */
+    float storm_x;              /* Moving weather front center X (world units) */
+    float storm_y;              /* Moving weather front center Y (world units) */
+    float storm_radius;         /* Moving weather front radius (world units) */
     float current_light;        /* Global photosynthetic sunlight [0.15, 1.0] (day/night + season) */
     float seasonal_temp_offset; /* Current seasonal temperature delta (deg C) */
     float season_phase;         /* [0, 1) position in year */
@@ -82,6 +88,9 @@ eid_vec2_t eid_world_plankton_gradient(const eid_world_t* world, float x, float 
 float eid_world_sample_alarm(const eid_world_t* world, float x, float y);
 eid_vec2_t eid_world_alarm_gradient(const eid_world_t* world, float x, float y);
 float eid_world_sample_elevation(const eid_world_t* world, float x, float y);
+float eid_world_sample_microbes(const eid_world_t* world, float x, float y);
+eid_vec2_t eid_world_sample_flow(const eid_world_t* world, float x, float y);
+void eid_world_compute_flow(eid_world_t* world);
 bool eid_world_is_water(const eid_world_t* world, float x, float y);
 bool eid_world_is_mountain(const eid_world_t* world, float x, float y);
 

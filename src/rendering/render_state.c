@@ -101,6 +101,8 @@ uint32_t eid_render_snapshot_build(
         inst->camouflage = store->genomes[i].genes[EID_GENE_CAMOUFLAGE];
         inst->gut_norm = clamp01(store->gut_food[i] / gut_cap);
         inst->growth_stage = store->growth_stage[i];
+        inst->segments = store->genomes[i].genes[EID_GENE_SEGMENTS];
+        inst->fin_size = store->genomes[i].genes[EID_GENE_FIN_SIZE];
         inst->species_id = store->species_id[i];
     }
     snap->count = out;

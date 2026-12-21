@@ -591,8 +591,9 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
                     threat_dir = eid_vec2_make(-delta.x / dist, -delta.y / dist);
                 }
 
-                /* Prey: forward predator vision cone (dot > 0.15) + camouflage + vegetation refuge */
+                /* Prey: evolved predator vision cone (FOV) + camouflage + vegetation refuge */
                 float dot_fwd = (delta.x * fwd_x + delta.y * fwd_y) / dist;
+                float fov_cos = cosf(org->genomes[i].genes[EID_GENE_FOV_ANGLE] * 3.14159265f);
                 float n_cover = clamp_f32(
                     eid_world_sample_nutrient(&sim->world, org->pos_x[j], org->pos_y[j]) /
                     ((sim->world.config.max_cell_nutrient > 1e-4f) ? sim->world.config.max_cell_nutrient : 1.0f),
@@ -601,7 +602,7 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
                 float detect_r = sense_r * (1.0f - 0.50f * other_camo) * (1.0f - 0.35f * n_cover);
                 bool can_hunt = predation_on && (org->hunt_cooldown[i] <= 0.0f) &&
                                 (org->gut_food[i] < 18.0f * org->body_size[i]);
-                if (can_hunt && dot_fwd > -0.25f && my_pref >= 0.50f && my_mass >= other_mass * 0.75f &&
+                if (can_hunt && dot_fwd >= fov_cos && my_pref >= 0.50f && my_mass >= other_mass * 0.75f &&
                     org->species_id[j] != org->species_id[i] &&
                     d2 < best_prey_d2 && d2 <= detect_r * detect_r) {
                     best_prey_d2 = d2;
@@ -620,7 +621,12 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
         float max_speed = org->genomes[i].genes[EID_GENE_MAX_SPEED] * tpc * habitat_mul * elder_mul *
                           (0.65f + 0.35f * org->growth_stage[i]);
         max_speed *= (1.0f - 0.25f * org->genomes[i].genes[EID_GENE_ARMOR]);
-        float max_accel = org->genomes[i].genes[EID_GENE_ACCELERATION] * tpc;
+        float fin_size = org->genomes[i].genes[EID_GENE_FIN_SIZE];
+        float segments = org->genomes[i].genes[EID_GENE_SEGMENTS];
+        float morph_speed = (in_water ? (0.80f + 0.45f * fin_size) : (1.0f - 0.12f * fin_size)) *
+                            (1.06f - 0.04f * segments);
+        max_speed *= morph_speed;
+        float max_accel = org->genomes[i].genes[EID_GENE_ACCELERATION] * tpc * (0.85f + 0.30f * fin_size);
 
         float target_speed = max_speed;
         float dir_x = cosf(org->orientation[i]);
@@ -726,6 +732,12 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
 
         float vx = org->vel_x[i] + dvx;
         float vy = org->vel_y[i] + dvy;
+        if (in_water) {
+            eid_vec2_t flow = eid_world_sample_flow(&sim->world, px, py);
+            float drift = is_aquatic ? 1.8f : 4.0f;
+            vx += flow.x * drift * dt;
+            vy += flow.y * drift * dt;
+        }
         float speed = sqrtf(vx * vx + vy * vy);
         if (speed > max_speed && speed > 1e-6f) {
             float scale = max_speed / speed;
@@ -956,10 +968,17 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
                                  ? (0.0080f * (float)(sim->stats.predator_count - 90U))
                                  : 0.0f;
         float venom_cost = 0.08f * org->genomes[i].genes[EID_GENE_VENOM];
-        float basal_cost = (org->metabolic_rate[i] * trophic_tax + venom_cost + interference) * dt;
+        float morph_cost = 0.04f * (org->genomes[i].genes[EID_GENE_SEGMENTS] - 1.0f) +
+                           0.03f * org->genomes[i].genes[EID_GENE_FIN_SIZE];
+        float nn_cost = sim->config.use_neural_brains
+                            ? (0.0025f * (float)org->brains[i].active_synapses)
+                            : 0.0f;
+        float basal_cost = (org->metabolic_rate[i] * trophic_tax + venom_cost +
+                            morph_cost + nn_cost + interference) * dt;
         float move_cost = m->movement_coeff * powf(mass, m->mass_exponent) *
                           powf(speed, m->speed_exponent) * dt;
-        float sense_cost = m->sensory_coeff * org->sensory_radius[i] * dt;
+        float sense_cost = m->sensory_coeff * org->sensory_radius[i] *
+                           (0.55f + 0.45f * org->genomes[i].genes[EID_GENE_FOV_ANGLE]) * dt;
 
         float next_energy = org->energy[i] + energy_gain - (basal_cost + move_cost + sense_cost);
 

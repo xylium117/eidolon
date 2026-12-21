@@ -5,6 +5,19 @@ All notable changes to **Eidolon** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-21
+
+### Added — Evolving Morphology, NEAT Synapse Topology, Microbes, River Currents & Weather Fronts
+- **32-Gene Genome with Evolving Morphology & Vision Cone** (`eidolon/genetics/genome.h`, `src/genetics/genome.c`, `src/core/simulation.c`):
+  - Added `EID_GENE_SEGMENTS` (`1.0..5.0`), `EID_GENE_FIN_SIZE` (`0.0..1.0`), and `EID_GENE_FOV_ANGLE` (`0.25..1.0`).
+  - Fins boost aquatic swim thrust and agility while incurring terrestrial drag; segments add body mass/armor visuals; evolved FOV replaces fixed predator vision cones with sensory ATP scaling.
+- **NEAT-Style Synapse Topology Evolution** (`eidolon/behaviour/neural_network.h`, `src/behaviour/neural_network.c`):
+  - Added `mask_ih`, `mask_hh`, `mask_ho`, and `active_synapses` (`<= 108`) with structural add/prune mutations (`0.04` probability), mask crossover, and `0.0025 * active_synapses` ATP metabolic upkeep.
+- **Soil Microbes, Downhill River Currents & Moving Weather Fronts** (`eidolon/world/world.h`, `src/world/world.c`, `src/persistence/checkpoint.c`):
+  - Added `microbes` decomposer biomass (accelerates carrion mineralization), downhill `flow_x`/`flow_y` water currents (advects phytoplankton and gently drifts swimmers), and moving `storm_x`/`storm_y`/`storm_radius` rain fronts boosting local flora growth; persisted in `EID7` checkpoints.
+- **Multi-Segment Procedural GLSL Anatomy & Weather Rendering** (`eidolon/rendering/render_state.h`, `src/ui/gui_app.cpp`):
+  - Added `segments` and `fin_size` GPU instance attributes (`locations 15–16`) rendering articulated multi-segment SDF spines and fluttering lateral fins, plus `tex_microbes`, `u_storm` rain bands, and Inspector readouts (`Segments`, `Fins`, `FOV`, `Synapses`).
+
 ## [2.1.0] - 2026-12-21
 
 ### Added — Deep Branched Family Trees, Cladogram & Trait-Space Mutation Graphs, and Phenotypic Plasticity
@@ -80,6 +93,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Right Organism Inspector panel (lineage, age, energy bar, all 18 normalized genes histogram & table).
   - Bottom Evolution Analytics panel (live rolling plots for Population, Nutrients, Mean Generation, and Genetic Variance).
 - **Local vcpkg Dependencies Installed**: `glfw3`, `glad`, `imgui[core,glfw-binding,opengl3-binding]`, `sqlite3`.
+
+## [2.2.0] - 2026-12-21
+
+### Added — Evolving Morphology, NEAT Synapse Topology, Microbes, River Currents & Weather Fronts
+- **32-Gene Genome with Evolving Morphology & Vision Cone** (`eidolon/genetics/genome.h`, `src/genetics/genome.c`, `src/core/simulation.c`):
+  - Added `EID_GENE_SEGMENTS` (`1.0..5.0`), `EID_GENE_FIN_SIZE` (`0.0..1.0`), and `EID_GENE_FOV_ANGLE` (`0.25..1.0`).
+  - Fins boost aquatic swim thrust and agility while incurring terrestrial drag; segments add body mass/armor visuals; evolved FOV replaces fixed predator vision cones with sensory ATP scaling.
+- **NEAT-Style Synapse Topology Evolution** (`eidolon/behaviour/neural_network.h`, `src/behaviour/neural_network.c`):
+  - Added `mask_ih`, `mask_hh`, `mask_ho`, and `active_synapses` (`<= 108`) with structural add/prune mutations (`0.04` probability), mask crossover, and `0.0025 * active_synapses` ATP metabolic upkeep.
+- **Soil Microbes, Downhill River Currents & Moving Weather Fronts** (`eidolon/world/world.h`, `src/world/world.c`, `src/persistence/checkpoint.c`):
+  - Added `microbes` decomposer biomass (accelerates carrion mineralization), downhill `flow_x`/`flow_y` water currents (advects phytoplankton and gently drifts swimmers), and moving `storm_x`/`storm_y`/`storm_radius` rain fronts boosting local flora growth; persisted in `EID7` checkpoints.
+- **Multi-Segment Procedural GLSL Anatomy & Weather Rendering** (`eidolon/rendering/render_state.h`, `src/ui/gui_app.cpp`):
+  - Added `segments` and `fin_size` GPU instance attributes (`locations 15–16`) rendering articulated multi-segment SDF spines and fluttering lateral fins, plus `tex_microbes`, `u_storm` rain bands, and Inspector readouts (`Segments`, `Fins`, `FOV`, `Synapses`).
 
 ## [2.1.0] - 2026-12-21
 

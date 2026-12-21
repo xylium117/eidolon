@@ -52,7 +52,10 @@ layout(binding = 3) uniform sampler2D u_temperature_tex;
 layout(binding = 4) uniform sampler2D u_carrion_tex;
 layout(binding = 5) uniform sampler2D u_elevation_tex;
 layout(binding = 6) uniform sampler2D u_plankton_tex;
+layout(binding = 7) uniform sampler2D u_microbes_tex;
 
+uniform vec4 u_world_rect;
+uniform vec4 u_storm;
 uniform float u_nutrient_scale;
 uniform float u_nutrient_w;
 uniform float u_toxicity_w;
@@ -98,6 +101,7 @@ void main() {
     float cr = clamp(texture(u_carrion_tex, v_uv).r / max(u_nutrient_scale * 0.45, 1e-4), 0.0, 1.0);
     float el = clamp(texture(u_elevation_tex, v_uv).r, 0.0, 1.0);
     float pl = clamp(texture(u_plankton_tex, v_uv).r / max(u_nutrient_scale, 1e-4), 0.0, 1.0);
+    float mic = clamp(texture(u_microbes_tex, v_uv).r, 0.0, 1.0);
 
     // Procedural biome base: water basins (caustics) -> fertile plains -> alpine ridges
     float water_mask = 1.0 - smoothstep(0.20, 0.32, el);
@@ -117,6 +121,7 @@ void main() {
 
     vec3 flora = nutrient_palette(n) * (0.85 + 0.30 * flora_tex);
     vec3 col = mix(terrain, flora, clamp(u_nutrient_w, 0.0, 1.0) * (0.45 + 0.50 * n) * (1.0 - water_mask * 0.7));
+    col += vec3(0.14, 0.30, 0.10) * mic * (1.0 - water_mask) * 0.20;
     col += vec3(0.08, 0.62, 0.56) * pl * water_mask * clamp(u_nutrient_w, 0.0, 1.0) * 0.85;
 
     // Decaying carrion amber clusters
@@ -138,6 +143,17 @@ void main() {
     float day_t = clamp(u_light, 0.15, 1.0);
     vec3 night_tint = vec3(0.45, 0.55, 0.85);
     col *= mix(night_tint * 0.62, vec3(1.04, 1.02, 0.98), day_t);
+
+    // Moving weather front / rainstorm shadow + shimmering rain bands
+    if (u_storm.z > 1.0) {
+        vec2 wpos = v_uv * max(u_world_rect.zw, vec2(1.0));
+        vec2 d_st = abs(wpos - u_storm.xy);
+        d_st = min(d_st, max(u_world_rect.zw, vec2(1.0)) - d_st);
+        float storm_d = length(d_st);
+        float storm_mask = 1.0 - smoothstep(u_storm.z * 0.55, u_storm.z, storm_d);
+        float rain_streak = smoothstep(0.60, 0.95, vnoise(v_uv * 95.0 + vec2(u_time * 1.4, -u_time * 2.2)));
+        col = mix(col, col * vec3(0.72, 0.80, 0.95) + vec3(0.06, 0.12, 0.22) * rain_streak, storm_mask * 0.65);
+    }
 
     // Subtle scientific grid
     vec2 g = abs(fract(v_uv * 16.0 - 0.5) - 0.5) / max(fwidth(v_uv * 16.0), 1e-4);
@@ -166,6 +182,8 @@ layout(location = 11) in float i_detritivory;
 layout(location = 12) in float i_camouflage;
 layout(location = 13) in float i_gut_norm;
 layout(location = 14) in float i_growth_stage;
+layout(location = 15) in float i_segments;
+layout(location = 16) in float i_fin_size;
 
 uniform vec4 u_cam;
 uniform vec2 u_viewport;
@@ -182,6 +200,8 @@ out float v_detrit;
 out float v_camo;
 out float v_gut;
 out float v_growth;
+out float v_segments;
+out float v_fin_size;
 out float v_speed_norm;
 
 void main() {
@@ -205,6 +225,8 @@ void main() {
     v_camo = i_camouflage;
     v_gut = i_gut_norm;
     v_growth = i_growth_stage;
+    v_segments = i_segments;
+    v_fin_size = i_fin_size;
     v_speed_norm = clamp(speed / 65.0, 0.0, 1.0);
     gl_Position = vec4(ndc, 0.0, 1.0);
 }
@@ -224,6 +246,8 @@ in float v_detrit;
 in float v_camo;
 in float v_gut;
 in float v_growth;
+in float v_segments;
+in float v_fin_size;
 in float v_speed_norm;
 
 uniform float u_time;
@@ -256,14 +280,33 @@ void main() {
     float beat = 3.5 + 7.5 * v_speed_norm;
     float wag = 0.065 * sin(u_time * beat - p.x * 5.5 + v_hue * 25.0);
 
-    // Guild-specific anatomical silhouette
+    // Guild-specific & evolved multi-segment anatomical silhouette
     float is_pred = smoothstep(0.45, 0.65, v_pref);
     float is_scav = smoothstep(0.45, 0.65, v_detrit) * (1.0 - is_pred);
 
-    float head_r = mix(0.40, 0.34, is_pred) + 0.04 * is_scav;
-    float head = length(p - vec2(0.16, 0.0)) - head_r;
-    float tail = sd_capsule(p, vec2(-0.08, 0.0), vec2(-0.62, wag * 1.4), mix(0.18, 0.10, is_pred));
-    float body = smin(head, tail, 0.20);
+    float head_r = mix(0.36, 0.31, is_pred) + 0.04 * is_scav;
+    float body = length(p - vec2(0.22, 0.0)) - head_r;
+    int n_seg = clamp(int(v_segments + 0.5), 1, 5);
+    for (int s = 1; s < 5; ++s) {
+        if (s < n_seg) {
+            float t = float(s) / float(max(n_seg - 1, 1));
+            float sx = mix(0.16, -0.46, t);
+            float sy = wag * t * 1.15;
+            float sr = head_r * mix(0.86, 0.46, t);
+            body = smin(body, length(p - vec2(sx, sy)) - sr, 0.14);
+        }
+    }
+    float tail = sd_capsule(p, vec2(-0.14, 0.0), vec2(-0.64, wag * 1.45), mix(0.15, 0.09, is_pred));
+    body = smin(body, tail, 0.16);
+
+    // Lateral swimming / steering fins (evolved EID_GENE_FIN_SIZE)
+    if (v_fin_size > 0.05) {
+        float fin_len = 0.18 + 0.28 * v_fin_size;
+        float fin_flap = wag * 0.65;
+        float f1 = sd_capsule(p, vec2(0.05, 0.16), vec2(-0.12 - fin_len * 0.35, 0.18 + fin_len + fin_flap), 0.038);
+        float f2 = sd_capsule(p, vec2(0.05, -0.16), vec2(-0.12 - fin_len * 0.35, -0.18 - fin_len - fin_flap), 0.038);
+        body = smin(body, min(f1, f2), 0.05);
+    }
 
     // Predator snapping mandibles
     float mandibles = 1.0;
@@ -1167,6 +1210,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     glEnableVertexAttribArray(12); glVertexAttribPointer(12, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, camouflage));   glVertexAttribDivisor(12, 1);
     glEnableVertexAttribArray(13); glVertexAttribPointer(13, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, gut_norm));     glVertexAttribDivisor(13, 1);
     glEnableVertexAttribArray(14); glVertexAttribPointer(14, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, growth_stage)); glVertexAttribDivisor(14, 1);
+    glEnableVertexAttribArray(15); glVertexAttribPointer(15, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, segments));     glVertexAttribDivisor(15, 1);
+    glEnableVertexAttribArray(16); glVertexAttribPointer(16, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, fin_size));     glVertexAttribDivisor(16, 1);
 
     /* Offscreen HDR Scene FBO for bioluminescent bloom */
     GLuint scene_fbo = 0, scene_tex = 0;
@@ -1183,6 +1228,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     GLuint tex_carr = create_field_texture(gw, gh);
     GLuint tex_elev = create_field_texture(gw, gh);
     GLuint tex_plank = create_field_texture(gw, gh);
+    GLuint tex_microbes = create_field_texture(gw, gh);
 
     eid_sqlite_store_t* db_store = nullptr;
     bool db_recording = false;
@@ -1346,6 +1392,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.elevation);
         glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, tex_plank);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.plankton);
+        glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, tex_microbes);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.microbes);
 
         uint32_t inst_count = eid_render_snapshot_build(&snap, &sim.organisms, sim.stats.tick, (eid_vis_mode_t)vis_mode);
         glBindBuffer(GL_ARRAY_BUFFER, inst_vbo);
@@ -1374,6 +1422,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         glUniform1f(glGetUniformLocation(field_prog, "u_carrion_w"), w_carrion);
         glUniform1f(glGetUniformLocation(field_prog, "u_light"), sim.world.current_light);
         glUniform1f(glGetUniformLocation(field_prog, "u_time"), t_sec);
+        glUniform4f(glGetUniformLocation(field_prog, "u_storm"), sim.world.storm_x, sim.world.storm_y, sim.world.storm_radius, 1.0f);
         glBindVertexArray(quad_vao);
         glDrawArrays(GL_TRIANGLES, 0, 6);
 
@@ -1588,11 +1637,16 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 ImGui::Text("Acclimated Temp: %.1fC (Genetic: %.1fC)",
                             sim.organisms.acclimated_temp[idx],
                             sim.organisms.genomes[idx].genes[EID_GENE_OPTIMAL_TEMP]);
+                ImGui::Text("Segments: %.1f | Fins: %.2f | FOV: %.0f deg | Synapses: %u/108",
+                            sim.organisms.genomes[idx].genes[EID_GENE_SEGMENTS],
+                            sim.organisms.genomes[idx].genes[EID_GENE_FIN_SIZE],
+                            sim.organisms.genomes[idx].genes[EID_GENE_FOV_ANGLE] * 360.0f,
+                            (unsigned)sim.organisms.brains[idx].active_synapses);
                 float e_frac = sim.organisms.energy[idx] / std::max(sim.organisms.max_energy[idx], 1.0f);
                 ImGui::ProgressBar(e_frac, ImVec2(-1, 0), "Energy");
                 ImGui::ProgressBar(sim.organisms.health[idx], ImVec2(-1, 0), "Health");
 
-                if (ImGui::TreeNode("Diploid Phenotype (29 Genes)")) {
+                if (ImGui::TreeNode("Diploid Phenotype (32 Genes)")) {
                     for (int g = 0; g < EID_GENE_COUNT; ++g) {
                         const eid_gene_spec_t* sp = eid_gene_spec_get((eid_gene_id_t)g);
                         ImGui::Text("%-20s %.3f", sp->name, sim.organisms.genomes[idx].genes[g]);
@@ -1922,6 +1976,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     glDeleteTextures(1, &tex_carr);
     glDeleteTextures(1, &tex_elev);
     glDeleteTextures(1, &tex_plank);
+    glDeleteTextures(1, &tex_microbes);
     glDeleteBuffers(1, &inst_vbo);
     glDeleteBuffers(1, &quad_vbo);
     glDeleteVertexArrays(1, &org_vao);

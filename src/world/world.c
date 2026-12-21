@@ -106,6 +106,9 @@ static void populate_world_fields(eid_world_t* world, eid_rng_t* rng) {
     world->oxygen = 0.21f;
     world->co2 = 0.04f;
     world->rainfall = 1.0f;
+    world->storm_x = world->config.width * 0.25f;
+    world->storm_y = world->config.height * 0.50f;
+    world->storm_radius = (world->config.width < world->config.height ? world->config.width : world->config.height) * 0.16f;
 
     for (uint32_t y = 0; y < gh; ++y) {
         float ny = (gh > 1U) ? ((float)y / (float)gh) : 0.5f;
@@ -133,8 +136,10 @@ static void populate_world_fields(eid_world_t* world, eid_rng_t* rng) {
             world->pheromone[idx] = 0.0f;
             world->alarm_pheromone[idx] = 0.0f;
             world->carrion[idx] = 0.0f;
+            world->microbes[idx] = (elev >= 0.26f) ? clamp_f32(0.15f + 0.35f * moist, 0.05f, 0.65f) : 0.05f;
         }
     }
+    eid_world_compute_flow(world);
 
     if (rng && world->config.cluster_count > 0U) {
         for (uint32_t c = 0; c < world->config.cluster_count; ++c) {
@@ -196,10 +201,14 @@ eid_status_t eid_world_init(eid_world_t* world, const eid_world_config_t* config
     world->alarm_pheromone = (float*)calloc(world->cell_count, sizeof(float));
     world->elevation = (float*)calloc(world->cell_count, sizeof(float));
     world->moisture = (float*)calloc(world->cell_count, sizeof(float));
+    world->microbes = (float*)calloc(world->cell_count, sizeof(float));
+    world->flow_x = (float*)calloc(world->cell_count, sizeof(float));
+    world->flow_y = (float*)calloc(world->cell_count, sizeof(float));
     if (!world->nutrients || !world->nutrients_scratch || !world->temperature ||
         !world->toxicity || !world->pheromone || !world->carrion ||
         !world->plankton || !world->alarm_pheromone ||
-        !world->elevation || !world->moisture) {
+        !world->elevation || !world->moisture ||
+        !world->microbes || !world->flow_x || !world->flow_y) {
         eid_world_destroy(world);
         return EID_ERR_OUT_OF_MEMORY;
     }
@@ -220,6 +229,9 @@ void eid_world_destroy(eid_world_t* world) {
     free(world->alarm_pheromone);
     free(world->elevation);
     free(world->moisture);
+    free(world->microbes);
+    free(world->flow_x);
+    free(world->flow_y);
     memset(world, 0, sizeof(*world));
 }
 
@@ -511,6 +523,52 @@ void eid_world_update_climate(eid_world_t* world, double elapsed_time) {
     float day_light = 0.55f + 0.45f * day_sin;
     float season_light = 0.80f + 0.20f * season_sin;
     world->current_light = clamp_f32(day_light * season_light, 0.15f, 1.0f);
+
+    /* Moving weather front / rainstorm drifts across the biosphere */
+    float w = world->config.width;
+    float h = world->config.height;
+    world->storm_x = wrap_f32((float)fmod(elapsed_time * 7.5 + (double)w * 0.25, (double)w), w);
+    world->storm_y = wrap_f32(h * 0.5f + h * 0.32f * sinf((float)(elapsed_time * 0.045)), h);
+    world->storm_radius = (w < h ? w : h) * (0.14f + 0.04f * cosf((float)(elapsed_time * 0.07)));
+}
+
+void eid_world_compute_flow(eid_world_t* world) {
+    if (!world || !world->elevation || !world->flow_x || !world->flow_y) return;
+    uint32_t gw = world->config.grid_width;
+    uint32_t gh = world->config.grid_height;
+    bool toroidal = (world->config.boundary_mode == EID_BOUNDARY_TOROIDAL);
+    for (uint32_t y = 0; y < gh; ++y) {
+        uint32_t y_up = toroidal ? ((y + 1U == gh) ? 0U : y + 1U) : ((y + 1U == gh) ? y : y + 1U);
+        uint32_t y_dn = toroidal ? ((y == 0U) ? gh - 1U : y - 1U) : ((y == 0U) ? 0U : y - 1U);
+        for (uint32_t x = 0; x < gw; ++x) {
+            uint32_t x_rt = toroidal ? ((x + 1U == gw) ? 0U : x + 1U) : ((x + 1U == gw) ? x : x + 1U);
+            uint32_t x_lt = toroidal ? ((x == 0U) ? gw - 1U : x - 1U) : ((x == 0U) ? 0U : x - 1U);
+            uint32_t idx = y * gw + x;
+            float gx = (world->elevation[y * gw + x_rt] - world->elevation[y * gw + x_lt]) * 0.5f;
+            float gy = (world->elevation[y_up * gw + x] - world->elevation[y_dn * gw + x]) * 0.5f;
+            /* Downhill slope + gentle planetary Coriolis swirl */
+            float fx = -gx * 10.0f + 0.12f;
+            float fy = -gy * 10.0f + 0.04f * sinf((float)x * 0.25f);
+            float mag = sqrtf(fx * fx + fy * fy);
+            if (mag > 1.0f) {
+                fx /= mag;
+                fy /= mag;
+            }
+            world->flow_x[idx] = fx;
+            world->flow_y[idx] = fy;
+        }
+    }
+}
+
+float eid_world_sample_microbes(const eid_world_t* world, float x, float y) {
+    if (!world || !world->microbes) return 0.0f;
+    return world->microbes[eid_world_cell_index(world, x, y)];
+}
+
+eid_vec2_t eid_world_sample_flow(const eid_world_t* world, float x, float y) {
+    if (!world || !world->flow_x || !world->flow_y) return eid_vec2_make(0.0f, 0.0f);
+    uint32_t idx = eid_world_cell_index(world, x, y);
+    return eid_vec2_make(world->flow_x[idx], world->flow_y[idx]);
 }
 
 static uint32_t diffuse_field_in_place(
@@ -585,15 +643,47 @@ void eid_world_update_secondary_fields(eid_world_t* world, float dt) {
     (void)diffuse_field_in_place(world, &world->pheromone, world->config.pheromone_diffusion, world->config.pheromone_decay, 1.0f, dt);
     (void)diffuse_field_in_place(world, &world->alarm_pheromone, 4.5f, 0.45f, 1.0f, dt);
     (void)diffuse_field_in_place(world, &world->plankton, 1.4f, 0.0f, world->config.max_cell_nutrient, dt);
+    (void)diffuse_field_in_place(world, &world->microbes, 0.35f, 0.02f, 1.0f, dt);
 
-    /* Carrion slowly decomposes and mineralizes back into inorganic nutrients! */
-    float decay_r = world->config.carrion_decay_rate;
+    /* Advect aquatic plankton along downhill river/basin currents */
+    uint32_t gw = world->config.grid_width;
+    uint32_t gh = world->config.grid_height;
+    bool toroidal = (world->config.boundary_mode == EID_BOUNDARY_TOROIDAL);
     float max_n = world->config.max_cell_nutrient;
+    if (dt > 0.0f && world->flow_x && world->flow_y) {
+        for (uint32_t y = 0; y < gh; ++y) {
+            uint32_t y_up = toroidal ? ((y + 1U == gh) ? 0U : y + 1U) : ((y + 1U == gh) ? y : y + 1U);
+            uint32_t y_dn = toroidal ? ((y == 0U) ? gh - 1U : y - 1U) : ((y == 0U) ? 0U : y - 1U);
+            for (uint32_t x = 0; x < gw; ++x) {
+                uint32_t x_rt = toroidal ? ((x + 1U == gw) ? 0U : x + 1U) : ((x + 1U == gw) ? x : x + 1U);
+                uint32_t x_lt = toroidal ? ((x == 0U) ? gw - 1U : x - 1U) : ((x == 0U) ? 0U : x - 1U);
+                uint32_t idx = y * gw + x;
+                float p_c = world->plankton[idx];
+                float fx = world->flow_x[idx];
+                float fy = world->flow_y[idx];
+                float p_x = (fx >= 0.0f) ? world->plankton[y * gw + x_lt] : world->plankton[y * gw + x_rt];
+                float p_y = (fy >= 0.0f) ? world->plankton[y_dn * gw + x] : world->plankton[y_up * gw + x];
+                float adv = (fabsf(fx) * (p_x - p_c) + fabsf(fy) * (p_y - p_c)) * 0.25f * dt;
+                world->nutrients_scratch[idx] = clamp_f32(p_c + adv, 0.0f, max_n);
+            }
+        }
+        memcpy(world->plankton, world->nutrients_scratch, sizeof(float) * world->cell_count);
+    }
+
+    /* Soil microbes bloom on carrion, suffer from toxicity, and accelerate carrion mineralization */
+    float decay_r = world->config.carrion_decay_rate;
     double carrion_sum = 0.0;
     for (uint32_t i = 0; i < world->cell_count; ++i) {
+        float m = world->microbes[i];
         float c = world->carrion[i];
+        float tox = world->toxicity[i];
+        float dm = (0.04f * (0.25f + world->moisture[i]) + 0.14f * (c / (max_n > 0.0f ? max_n : 1.0f)) - 0.35f * tox) * dt;
+        m = clamp_f32(m + dm * (1.0f - m * 0.5f), 0.02f, 1.0f);
+        world->microbes[i] = m;
+
         if (c > 1e-5f) {
-            float mineralized = c * (1.0f - expf(-decay_r * dt));
+            float eff_rate = decay_r * (0.45f + 1.45f * m);
+            float mineralized = c * (1.0f - expf(-eff_rate * dt));
             world->carrion[i] = c - mineralized;
             world->nutrients[i] = clamp_f32(world->nutrients[i] + mineralized * 0.85f, 0.0f, max_n);
             carrion_sum += (double)world->carrion[i];
@@ -609,31 +699,43 @@ void eid_world_regenerate_nutrients(eid_world_t* world, float dt) {
     float r = world->config.regeneration_rate * world->current_light * co2_boost;
     double sum = 0.0;
     double psum = 0.0;
+    uint32_t gw = world->config.grid_width;
+    uint32_t gh = world->config.grid_height;
+    float storm_r2 = world->storm_radius * world->storm_radius;
+    eid_vec2_t storm_center = eid_vec2_make(world->storm_x, world->storm_y);
 
-    for (uint32_t i = 0; i < world->cell_count; ++i) {
-        float elev = world->elevation[i];
-        /* Terrestrial flora on land */
-        if (elev >= 0.26f) {
-            float n = world->nutrients[i];
-            float fertility = (0.40f + 0.85f * world->moisture[i]) * world->rainfall;
-            float headroom = (max_n > 0.0f) ? (1.0f - n / max_n) : 0.0f;
-            float growth = r * fertility * headroom * (n + 0.30f) * dt;
-            world->nutrients[i] = clamp_f32(n + growth, 0.0f, max_n);
-        } else {
-            world->nutrients[i] *= expf(-0.08f * dt);
-        }
-        sum += (double)world->nutrients[i];
+    for (uint32_t y = 0; y < gh; ++y) {
+        float py = ((float)y + 0.5f) * world->cell_height;
+        for (uint32_t x = 0; x < gw; ++x) {
+            float px = ((float)x + 0.5f) * world->cell_width;
+            uint32_t i = y * gw + x;
+            float elev = world->elevation[i];
+            eid_vec2_t ds = eid_world_delta(world, storm_center, eid_vec2_make(px, py));
+            float storm_boost = (storm_r2 > 1.0f && (ds.x * ds.x + ds.y * ds.y) < storm_r2) ? 1.55f : 1.0f;
 
-        /* Aquatic phytoplankton in water basins */
-        if (elev < 0.34f) {
-            float p = world->plankton[i];
-            float headroom = (max_n > 0.0f) ? (1.0f - p / max_n) : 0.0f;
-            float pgrowth = r * 1.15f * headroom * (p + 0.35f) * dt;
-            world->plankton[i] = clamp_f32(p + pgrowth, 0.0f, max_n);
-        } else {
-            world->plankton[i] *= expf(-0.15f * dt);
+            /* Terrestrial flora on land */
+            if (elev >= 0.26f) {
+                float n = world->nutrients[i];
+                float fertility = (0.40f + 0.85f * world->moisture[i]) * world->rainfall * storm_boost;
+                float headroom = (max_n > 0.0f) ? (1.0f - n / max_n) : 0.0f;
+                float growth = r * fertility * headroom * (n + 0.30f) * dt;
+                world->nutrients[i] = clamp_f32(n + growth, 0.0f, max_n);
+            } else {
+                world->nutrients[i] *= expf(-0.08f * dt);
+            }
+            sum += (double)world->nutrients[i];
+
+            /* Aquatic phytoplankton in water basins */
+            if (elev < 0.34f) {
+                float p = world->plankton[i];
+                float headroom = (max_n > 0.0f) ? (1.0f - p / max_n) : 0.0f;
+                float pgrowth = r * 1.15f * headroom * (p + 0.35f) * dt;
+                world->plankton[i] = clamp_f32(p + pgrowth, 0.0f, max_n);
+            } else {
+                world->plankton[i] *= expf(-0.15f * dt);
+            }
+            psum += (double)world->plankton[i];
         }
-        psum += (double)world->plankton[i];
     }
     world->total_nutrients = sum;
     world->total_plankton = psum;
@@ -663,6 +765,10 @@ uint64_t eid_world_hash(const eid_world_t* world, uint64_t hash) {
         hash = eid_hash_f32(hash, world->pheromone[i]);
         hash = eid_hash_f32(hash, world->carrion[i]);
         hash = eid_hash_f32(hash, world->plankton[i]);
+        hash = eid_hash_f32(hash, world->microbes[i]);
     }
+    hash = eid_hash_f32(hash, world->storm_x);
+    hash = eid_hash_f32(hash, world->storm_y);
+    hash = eid_hash_f32(hash, world->storm_radius);
     return hash;
 }

@@ -13,9 +13,9 @@ extern "C" {
 #define EID_NN_OUTPUTS 4
 
 /**
- * Lightweight fixed-topology recurrent neural network (8 + 6 recurrent -> 6 -> 4).
- * Total parameters: 8*6 + 6*6 + 6 + 6*4 + 4 = 118 floats (472 bytes).
- * Supports both stateless feed-forward and recurrent working-memory inference.
+ * Lightweight evolvable-topology recurrent neural network (8 + 6 recurrent -> 6 -> 4).
+ * Supports NEAT-style synapse masks (108 possible connections) with structural
+ * add/prune mutations and metabolic ATP cost proportional to active_synapses.
  */
 typedef struct eid_neural_net {
     float w_ih[EID_NN_INPUTS * EID_NN_HIDDEN];
@@ -23,6 +23,10 @@ typedef struct eid_neural_net {
     float b_h[EID_NN_HIDDEN];
     float w_ho[EID_NN_HIDDEN * EID_NN_OUTPUTS];
     float b_o[EID_NN_OUTPUTS];
+    uint8_t mask_ih[EID_NN_INPUTS * EID_NN_HIDDEN];
+    uint8_t mask_hh[EID_NN_HIDDEN * EID_NN_HIDDEN];
+    uint8_t mask_ho[EID_NN_HIDDEN * EID_NN_OUTPUTS];
+    uint16_t active_synapses;
 } eid_neural_net_t;
 
 void eid_nn_init_random(eid_neural_net_t* nn, eid_rng_t* rng, float scale);

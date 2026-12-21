@@ -39,6 +39,9 @@ typedef enum eid_gene_id {
     EID_GENE_AQUATIC,               /* <0.5 terrestrial, >=0.5 aquatic swimmer [0, 1] */
     EID_GENE_VENOM,                 /* Toxic bite / deterrence [0, 1] */
     EID_GENE_PARENTAL_CARE,         /* Nursing & juvenile energy investment [0, 1] */
+    EID_GENE_SEGMENTS,              /* Body segment count [1.0, 5.0] */
+    EID_GENE_FIN_SIZE,              /* Swimming/steering appendage size [0.0, 1.0] */
+    EID_GENE_FOV_ANGLE,             /* Sensory field-of-view half-angle [0.25, 1.0] */
     EID_GENE_COUNT
 } eid_gene_id_t;
 

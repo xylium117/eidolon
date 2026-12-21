@@ -32,7 +32,10 @@ static const eid_gene_spec_t EID_GENE_SPECS[EID_GENE_COUNT] = {
     {"parasitism",             0.0f,    1.0f,    0.10f,   1.1f},
     {"aquatic",                0.0f,    1.0f,    0.20f,   1.5f},
     {"venom",                  0.0f,    1.0f,    0.10f,   0.9f},
-    {"parental_care",          0.0f,    1.0f,    0.40f,   0.8f}
+    {"parental_care",          0.0f,    1.0f,    0.40f,   0.8f},
+    {"segments",               1.0f,    5.0f,    2.00f,   0.8f},
+    {"fin_size",               0.0f,    1.0f,    0.35f,   0.9f},
+    {"fov_angle",              0.25f,   1.0f,    0.65f,   0.8f}
 };
 
 static float clamp_f32(float v, float lo, float hi) {

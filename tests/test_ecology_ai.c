@@ -12,6 +12,7 @@ int main(void) {
     eid_neural_net_t nn1, nn2;
     eid_nn_init_random(&nn1, &r1, 0.6f);
     eid_nn_init_random(&nn2, &r2, 0.6f);
+    TEST_ASSERT(nn1.active_synapses > 0U && nn1.active_synapses <= 108U);
 
     float in[EID_NN_INPUTS] = {0.4f, 0.8f, 0.3f, -0.2f, 0.0f, 0.1f, 0.5f, 0.0f};
     float o1[EID_NN_OUTPUTS], o2[EID_NN_OUTPUTS];
@@ -22,7 +23,10 @@ int main(void) {
         TEST_ASSERT(o1[i] >= -1.0f && o1[i] <= 1.0f);
     }
 
-    eid_nn_mutate(&nn2, 1.0f, 0.4f, &r2);
+    for (int m = 0; m < 10; ++m) {
+        eid_nn_mutate(&nn2, 0.5f, 0.4f, &r2);
+    }
+    TEST_ASSERT(nn2.active_synapses >= 4U && nn2.active_synapses <= 108U);
     eid_nn_forward(&nn2, in, o2);
     bool changed = false;
     for (int i = 0; i < EID_NN_OUTPUTS; ++i) {
