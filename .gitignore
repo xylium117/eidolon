@@ -1,0 +1,35 @@
+# Build outputs
+build/
+out/
+bin/
+lib/
+*.obj
+*.o
+*.exe
+*.dll
+*.so
+*.dylib
+*.pdb
+*.ilk
+*.idb
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+
+# IDE
+.vscode/
+.vs/
+.idea/
+*.user
+
+# Data & artifacts
+*.csv
+*.eid
+*.sqlite
+*.db
+checkpoints/
+logs/
