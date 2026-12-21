@@ -17,19 +17,23 @@ typedef struct eid_checkpoint_header {
 } eid_checkpoint_header_t;
 
 static bool write_all(FILE* f, const void* ptr, size_t size, size_t count) {
-    if (count == 0U) return true;
+    if (count == 0U)
+        return true;
     return fwrite(ptr, size, count, f) == count;
 }
 
 static bool read_all(FILE* f, void* ptr, size_t size, size_t count) {
-    if (count == 0U) return true;
+    if (count == 0U)
+        return true;
     return fread(ptr, size, count, f) == count;
 }
 
 eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) {
-    if (!sim || !path) return EID_ERR_INVALID_ARG;
+    if (!sim || !path)
+        return EID_ERR_INVALID_ARG;
     FILE* f = fopen(path, "wb");
-    if (!f) return EID_ERR_IO;
+    if (!f)
+        return EID_ERR_IO;
 
     eid_checkpoint_header_t hdr;
     hdr.magic = EIDOLON_CHECKPOINT_MAGIC;
@@ -131,20 +135,21 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
     ok = ok && write_all(f, o->brains, sizeof(eid_neural_net_t), hw);
     ok = ok && write_all(f, o->nn_hidden, sizeof(*o->nn_hidden), hw);
 
-    if (fclose(f) != 0 || !ok) return EID_ERR_IO;
+    if (fclose(f) != 0 || !ok)
+        return EID_ERR_IO;
     return EID_OK;
 }
 
 eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
-    if (!sim || !path) return EID_ERR_INVALID_ARG;
+    if (!sim || !path)
+        return EID_ERR_INVALID_ARG;
     FILE* f = fopen(path, "rb");
-    if (!f) return EID_ERR_IO;
+    if (!f)
+        return EID_ERR_IO;
 
     eid_checkpoint_header_t hdr;
-    if (!read_all(f, &hdr, sizeof(hdr), 1) ||
-        hdr.magic != EIDOLON_CHECKPOINT_MAGIC ||
-        hdr.version != 11U ||
-        hdr.gene_count != EID_GENE_COUNT) {
+    if (!read_all(f, &hdr, sizeof(hdr), 1) || hdr.magic != EIDOLON_CHECKPOINT_MAGIC ||
+        hdr.version != 11U || hdr.gene_count != EID_GENE_COUNT) {
         fclose(f);
         return EID_ERR_INVALID_ARG;
     }
@@ -274,30 +279,29 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     return EID_OK;
 }
 
-eid_status_t eid_export_sql_snapshot(
-    const eid_simulation_t* sim,
-    const char* experiment_name,
-    const char* path
-) {
-    if (!sim || !path) return EID_ERR_INVALID_ARG;
+eid_status_t eid_export_sql_snapshot(const eid_simulation_t* sim, const char* experiment_name,
+                                     const char* path) {
+    if (!sim || !path)
+        return EID_ERR_INVALID_ARG;
     FILE* f = fopen(path, "w");
-    if (!f) return EID_ERR_IO;
+    if (!f)
+        return EID_ERR_IO;
     const char* name = experiment_name ? experiment_name : "eidolon_experiment";
     fprintf(f, "-- Eidolon SQL Snapshot Export (tick %" PRIu64 ")\n", sim->stats.tick);
     fprintf(f, "BEGIN;\n");
-    fprintf(
-        f,
-        "INSERT INTO population_snapshot "
-        "(experiment_name, seed, tick, population, total_births, total_deaths, "
-        "total_mutations, total_energy, total_nutrients, mean_generation, genetic_variance, state_hash) "
-        "VALUES ('%s', %" PRIu64 ", %" PRIu64 ", %u, %" PRIu64 ", %" PRIu64 ", "
-        "%" PRIu64 ", %.4f, %.4f, %.4f, %.6f, '%016" PRIx64 "');\n",
-        name, sim->config.seed, sim->stats.tick, sim->stats.population,
-        sim->stats.total_births, sim->stats.total_deaths, sim->stats.total_mutations,
-        sim->stats.total_organism_energy, sim->stats.total_world_nutrients,
-        sim->stats.mean_generation, sim->stats.genetic_variance, sim->stats.state_hash
-    );
+    fprintf(f,
+            "INSERT INTO population_snapshot "
+            "(experiment_name, seed, tick, population, total_births, total_deaths, "
+            "total_mutations, total_energy, total_nutrients, mean_generation, genetic_variance, "
+            "state_hash) "
+            "VALUES ('%s', %" PRIu64 ", %" PRIu64 ", %u, %" PRIu64 ", %" PRIu64 ", "
+            "%" PRIu64 ", %.4f, %.4f, %.4f, %.6f, '%016" PRIx64 "');\n",
+            name, sim->config.seed, sim->stats.tick, sim->stats.population, sim->stats.total_births,
+            sim->stats.total_deaths, sim->stats.total_mutations, sim->stats.total_organism_energy,
+            sim->stats.total_world_nutrients, sim->stats.mean_generation,
+            sim->stats.genetic_variance, sim->stats.state_hash);
     fprintf(f, "COMMIT;\n");
-    if (fclose(f) != 0) return EID_ERR_IO;
+    if (fclose(f) != 0)
+        return EID_ERR_IO;
     return EID_OK;
 }

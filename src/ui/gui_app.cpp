@@ -2,8 +2,8 @@
 
 #ifdef EIDOLON_HAS_GUI
 
-#include <glad/glad.h>
 #include <GLFW/glfw3.h>
+#include <glad/glad.h>
 
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
@@ -517,23 +517,28 @@ ImU32 species_imgui_col(uint32_t species_id, float alpha = 1.0f) {
     float g = 0.54f + 0.42f * std::cos(6.2831853f * (h + 0.22f));
     float b = 0.60f + 0.36f * std::cos(6.2831853f * (h + 0.05f));
     return IM_COL32(
-        (int)std::clamp(r * 255.0f, 0.0f, 255.0f),
-        (int)std::clamp(g * 255.0f, 0.0f, 255.0f),
-        (int)std::clamp(b * 255.0f, 0.0f, 255.0f),
-        (int)std::clamp(alpha * 255.0f, 0.0f, 255.0f)
-    );
+        (int)std::clamp(r * 255.0f, 0.0f, 255.0f), (int)std::clamp(g * 255.0f, 0.0f, 255.0f),
+        (int)std::clamp(b * 255.0f, 0.0f, 255.0f), (int)std::clamp(alpha * 255.0f, 0.0f, 255.0f));
 }
 
 const char* behaviour_name(uint8_t b) {
     switch (b) {
-        case EID_EXT_WANDER: return "Wander";
-        case EID_EXT_FORAGE: return "Forage";
-        case EID_EXT_REST: return "Rest";
-        case EID_EXT_REPRODUCE: return "Reproduce";
-        case EID_EXT_FLEE: return "Flee";
-        case EID_EXT_HUNT: return "Hunt";
-        case EID_EXT_FOLLOW_SIGNAL: return "Follow Signal";
-        default: return "Unknown";
+    case EID_EXT_WANDER:
+        return "Wander";
+    case EID_EXT_FORAGE:
+        return "Forage";
+    case EID_EXT_REST:
+        return "Rest";
+    case EID_EXT_REPRODUCE:
+        return "Reproduce";
+    case EID_EXT_FLEE:
+        return "Flee";
+    case EID_EXT_HUNT:
+        return "Hunt";
+    case EID_EXT_FOLLOW_SIGNAL:
+        return "Follow Signal";
+    default:
+        return "Unknown";
     }
 }
 
@@ -563,16 +568,14 @@ struct TreeCanvasView {
     }
 };
 
-void collect_dfs_clades(
-    const eid_species_registry_t* reg,
-    uint32_t parent_id,
-    std::vector<uint32_t>& out_indices,
-    std::vector<uint8_t>& visited,
-    int depth
-) {
-    if (depth > 32 || out_indices.size() >= 256U) return;
+void collect_dfs_clades(const eid_species_registry_t* reg, uint32_t parent_id,
+                        std::vector<uint32_t>& out_indices, std::vector<uint8_t>& visited,
+                        int depth) {
+    if (depth > 32 || out_indices.size() >= 256U)
+        return;
     for (uint32_t i = 0; i < reg->count && out_indices.size() < 256U; ++i) {
-        if (visited[i]) continue;
+        if (visited[i])
+            continue;
         if (reg->records[i].parent_species_id == parent_id) {
             visited[i] = 1;
             out_indices.push_back(i);
@@ -581,13 +584,10 @@ void collect_dfs_clades(
     }
 }
 
-void draw_mutation_tree_window(
-    const eid_species_registry_t* reg,
-    uint64_t current_tick,
-    uint32_t& highlight_species_id,
-    bool* p_open
-) {
-    if (!*p_open) return;
+void draw_mutation_tree_window(const eid_species_registry_t* reg, uint64_t current_tick,
+                               uint32_t& highlight_species_id, bool* p_open) {
+    if (!*p_open)
+        return;
     ImGui::SetNextWindowPos(ImVec2(348, 12), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(780, 340), ImGuiCond_FirstUseEver);
     if (!ImGui::Begin("Phylogenetic & Mutation Graph", p_open)) {
@@ -599,25 +599,32 @@ void draw_mutation_tree_window(
     static int trait_x_gene = (int)EID_GENE_FOOD_PREFERENCE;
     static int trait_y_gene = (int)EID_GENE_AQUATIC;
 
-    ImGui::Text("Clades: %u total | %u active | RMB: Pan | Wheel: Zoom", reg->count, reg->active_count);
+    ImGui::Text("Clades: %u total | %u active | RMB: Pan | Wheel: Zoom", reg->count,
+                reg->active_count);
     if (highlight_species_id != 0U) {
         ImGui::SameLine();
-        if (ImGui::SmallButton("Clear Filter")) highlight_species_id = 0U;
+        if (ImGui::SmallButton("Clear Filter"))
+            highlight_species_id = 0U;
     }
     ImGui::SameLine();
     if (ImGui::SmallButton("Reset View")) {
-        clad_view.pan_x = 0.0f; clad_view.pan_y = 0.0f; clad_view.zoom = 1.0f;
+        clad_view.pan_x = 0.0f;
+        clad_view.pan_y = 0.0f;
+        clad_view.zoom = 1.0f;
     }
 
     if (ImGui::BeginTabBar("MutationGraphTabs")) {
         if (ImGui::BeginTabItem("Recursive Cladogram")) {
             ImVec2 avail = ImGui::GetContentRegionAvail();
-            if (avail.x < 100.0f) avail.x = 100.0f;
-            if (avail.y < 100.0f) avail.y = 100.0f;
+            if (avail.x < 100.0f)
+                avail.x = 100.0f;
+            if (avail.y < 100.0f)
+                avail.y = 100.0f;
 
             ImVec2 p0 = ImGui::GetCursorScreenPos();
             ImDrawList* dl = ImGui::GetWindowDrawList();
-            dl->AddRectFilled(p0, ImVec2(p0.x + avail.x, p0.y + avail.y), IM_COL32(10, 13, 20, 235), 4.0f);
+            dl->AddRectFilled(p0, ImVec2(p0.x + avail.x, p0.y + avail.y), IM_COL32(10, 13, 20, 235),
+                              4.0f);
             dl->PushClipRect(p0, ImVec2(p0.x + avail.x, p0.y + avail.y), true);
             ImGui::InvisibleButton("clad_canvas", avail);
             bool hovered_canvas = ImGui::IsItemHovered();
@@ -643,22 +650,28 @@ void draw_mutation_tree_window(
                 std::vector<int> lane_of_species(reg->count + 2U, -1);
                 for (size_t l = 0; l < order.size(); ++l) {
                     uint32_t sid = reg->records[order[l]].species_id;
-                    if (sid < lane_of_species.size()) lane_of_species[sid] = (int)l;
+                    if (sid < lane_of_species.size())
+                        lane_of_species[sid] = (int)l;
                 }
 
                 float max_t = (float)std::max<uint64_t>(current_tick, 10ULL);
                 float pad_l = 28.0f, pad_r = 36.0f, pad_t = 18.0f, pad_b = 22.0f;
                 float plot_w = std::max(avail.x - pad_l - pad_r, 40.0f) * clad_view.zoom;
-                float lane_h = std::max(14.0f, (avail.y - pad_t - pad_b) / (float)std::max<size_t>(order.size(), 1U)) * clad_view.zoom;
+                float lane_h = std::max(14.0f, (avail.y - pad_t - pad_b) /
+                                                   (float)std::max<size_t>(order.size(), 1U)) *
+                               clad_view.zoom;
                 float ox = p0.x + pad_l + clad_view.pan_x;
                 float oy = p0.y + pad_t + clad_view.pan_y;
 
                 for (int g = 0; g <= 4; ++g) {
                     float gx = ox + plot_w * ((float)g / 4.0f);
-                    dl->AddLine(ImVec2(gx, p0.y + 4.0f), ImVec2(gx, p0.y + avail.y - 16.0f), IM_COL32(28, 40, 52, 140));
+                    dl->AddLine(ImVec2(gx, p0.y + 4.0f), ImVec2(gx, p0.y + avail.y - 16.0f),
+                                IM_COL32(28, 40, 52, 140));
                     char tbuf[32];
-                    std::snprintf(tbuf, sizeof(tbuf), "t=%llu", (unsigned long long)(max_t * g / 4.0f));
-                    dl->AddText(ImVec2(gx - 12.0f, p0.y + avail.y - 15.0f), IM_COL32(130, 150, 168, 200), tbuf);
+                    std::snprintf(tbuf, sizeof(tbuf), "t=%llu",
+                                  (unsigned long long)(max_t * g / 4.0f));
+                    dl->AddText(ImVec2(gx - 12.0f, p0.y + avail.y - 15.0f),
+                                IM_COL32(130, 150, 168, 200), tbuf);
                 }
 
                 ImVec2 mouse = ImGui::GetMousePos();
@@ -667,7 +680,8 @@ void draw_mutation_tree_window(
                     float x0 = ox + ((float)r.origin_tick / max_t) * plot_w;
                     uint64_t end_t = r.extinct ? r.extinct_tick : current_tick;
                     float x1 = ox + ((float)end_t / max_t) * plot_w;
-                    if (x1 < x0 + 6.0f) x1 = x0 + 6.0f;
+                    if (x1 < x0 + 6.0f)
+                        x1 = x0 + 6.0f;
                     float y = oy + ((float)l + 0.5f) * lane_h;
                     ImU32 col = species_imgui_col(r.species_id, r.extinct ? 0.35f : 0.95f);
 
@@ -675,28 +689,35 @@ void draw_mutation_tree_window(
                         int pl = lane_of_species[r.parent_species_id];
                         if (pl >= 0) {
                             float py = oy + ((float)pl + 0.5f) * lane_h;
-                            dl->AddBezierCubic(
-                                ImVec2(x0 - 10.0f, py), ImVec2(x0 - 2.0f, py),
-                                ImVec2(x0 - 8.0f, y), ImVec2(x0, y),
-                                IM_COL32(140, 175, 205, 160), 1.4f
-                            );
+                            dl->AddBezierCubic(ImVec2(x0 - 10.0f, py), ImVec2(x0 - 2.0f, py),
+                                               ImVec2(x0 - 8.0f, y), ImVec2(x0, y),
+                                               IM_COL32(140, 175, 205, 160), 1.4f);
                         }
                     }
 
-                    float thick = r.extinct ? 1.5f : std::clamp(2.0f + std::sqrt((float)r.member_count) * 0.45f, 2.0f, 8.0f);
+                    float thick = r.extinct
+                                      ? 1.5f
+                                      : std::clamp(2.0f + std::sqrt((float)r.member_count) * 0.45f,
+                                                   2.0f, 8.0f);
                     dl->AddLine(ImVec2(x0, y), ImVec2(x1, y), col, thick);
-                    dl->AddCircleFilled(ImVec2(x0, y), (r.species_id == highlight_species_id) ? 6.5f : 4.2f, col);
+                    dl->AddCircleFilled(ImVec2(x0, y),
+                                        (r.species_id == highlight_species_id) ? 6.5f : 4.2f, col);
 
                     if (r.extinct) {
-                        dl->AddLine(ImVec2(x1 - 3, y - 3), ImVec2(x1 + 3, y + 3), IM_COL32(220, 80, 95, 180), 1.2f);
-                        dl->AddLine(ImVec2(x1 - 3, y + 3), ImVec2(x1 + 3, y - 3), IM_COL32(220, 80, 95, 180), 1.2f);
+                        dl->AddLine(ImVec2(x1 - 3, y - 3), ImVec2(x1 + 3, y + 3),
+                                    IM_COL32(220, 80, 95, 180), 1.2f);
+                        dl->AddLine(ImVec2(x1 - 3, y + 3), ImVec2(x1 + 3, y - 3),
+                                    IM_COL32(220, 80, 95, 180), 1.2f);
                     }
                     if (r.parent_species_id > 0U && lane_h >= 13.0f) {
-                        const eid_gene_spec_t* gs = eid_gene_spec_get((eid_gene_id_t)r.dominant_gene);
+                        const eid_gene_spec_t* gs =
+                            eid_gene_spec_get((eid_gene_id_t)r.dominant_gene);
                         if (gs) {
                             char mbuf[40];
-                            std::snprintf(mbuf, sizeof(mbuf), "%c%.6s", (r.dominant_delta >= 0.0f ? '+' : '-'), gs->name);
-                            dl->AddText(ImVec2(x0 + 6.0f, y - 7.0f), IM_COL32(195, 215, 230, 190), mbuf);
+                            std::snprintf(mbuf, sizeof(mbuf), "%c%.6s",
+                                          (r.dominant_delta >= 0.0f ? '+' : '-'), gs->name);
+                            dl->AddText(ImVec2(x0 + 6.0f, y - 7.0f), IM_COL32(195, 215, 230, 190),
+                                        mbuf);
                         }
                     }
                     if (r.species_id == highlight_species_id) {
@@ -705,23 +726,27 @@ void draw_mutation_tree_window(
 
                     if (hovered_canvas) {
                         float dx = mouse.x - x0, dy = mouse.y - y;
-                        bool near_node = (dx * dx + dy * dy <= 100.0f) ||
-                                         (mouse.x >= x0 && mouse.x <= x1 && std::fabs(mouse.y - y) <= 6.0f);
+                        bool near_node =
+                            (dx * dx + dy * dy <= 100.0f) ||
+                            (mouse.x >= x0 && mouse.x <= x1 && std::fabs(mouse.y - y) <= 6.0f);
                         if (near_node) {
-                            const eid_gene_spec_t* gs = eid_gene_spec_get((eid_gene_id_t)r.dominant_gene);
+                            const eid_gene_spec_t* gs =
+                                eid_gene_spec_get((eid_gene_id_t)r.dominant_gene);
                             ImGui::BeginTooltip();
-                            ImGui::Text("Species #%u %s", r.species_id, r.extinct ? "[EXTINCT]" : "[ACTIVE]");
+                            ImGui::Text("Species #%u %s", r.species_id,
+                                        r.extinct ? "[EXTINCT]" : "[ACTIVE]");
                             ImGui::Text("Parent: #%u | Origin: t=%llu | Live: %u | Peak: %u",
                                         r.parent_species_id, (unsigned long long)r.origin_tick,
                                         r.member_count, r.peak_count);
                             if (r.parent_species_id > 0U && gs) {
                                 ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.82f, 1.0f),
-                                                   "Key Mutation: %s (%+.3f) | Dist=%.3f",
-                                                   gs->name, r.dominant_delta, r.divergence_dist);
+                                                   "Key Mutation: %s (%+.3f) | Dist=%.3f", gs->name,
+                                                   r.dominant_delta, r.divergence_dist);
                             }
                             ImGui::EndTooltip();
                             if (clicked) {
-                                highlight_species_id = (highlight_species_id == r.species_id) ? 0U : r.species_id;
+                                highlight_species_id =
+                                    (highlight_species_id == r.species_id) ? 0U : r.species_id;
                             }
                         }
                     }
@@ -743,11 +768,14 @@ void draw_mutation_tree_window(
             ImGui::Combo("Y Gene", &trait_y_gene, gene_names, EID_GENE_COUNT);
 
             ImVec2 avail = ImGui::GetContentRegionAvail();
-            if (avail.x < 100.0f) avail.x = 100.0f;
-            if (avail.y < 100.0f) avail.y = 100.0f;
+            if (avail.x < 100.0f)
+                avail.x = 100.0f;
+            if (avail.y < 100.0f)
+                avail.y = 100.0f;
             ImVec2 p0 = ImGui::GetCursorScreenPos();
             ImDrawList* dl = ImGui::GetWindowDrawList();
-            dl->AddRectFilled(p0, ImVec2(p0.x + avail.x, p0.y + avail.y), IM_COL32(10, 13, 20, 235), 4.0f);
+            dl->AddRectFilled(p0, ImVec2(p0.x + avail.x, p0.y + avail.y), IM_COL32(10, 13, 20, 235),
+                              4.0f);
             ImGui::InvisibleButton("trait_space_canvas", avail);
             bool hovered = ImGui::IsItemHovered();
             bool clicked = hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
@@ -757,8 +785,10 @@ void draw_mutation_tree_window(
             float pw = std::max(avail.x - pad * 2.0f, 30.0f);
             float ph = std::max(avail.y - pad * 2.0f, 30.0f);
             auto to_pt = [&](const eid_genome_t& g) -> ImVec2 {
-                float nx = eid_genome_normalize_gene((eid_gene_id_t)trait_x_gene, g.genes[trait_x_gene]);
-                float ny = eid_genome_normalize_gene((eid_gene_id_t)trait_y_gene, g.genes[trait_y_gene]);
+                float nx =
+                    eid_genome_normalize_gene((eid_gene_id_t)trait_x_gene, g.genes[trait_x_gene]);
+                float ny =
+                    eid_genome_normalize_gene((eid_gene_id_t)trait_y_gene, g.genes[trait_y_gene]);
                 return ImVec2(p0.x + pad + nx * pw, p0.y + avail.y - pad - ny * ph);
             };
 
@@ -773,8 +803,11 @@ void draw_mutation_tree_window(
             for (uint32_t i = 0; i < reg->count; ++i) {
                 const eid_species_record_t& r = reg->records[i];
                 ImVec2 pos = to_pt(r.representative);
-                float rad = r.extinct ? 3.5f : std::clamp(4.5f + std::sqrt((float)r.member_count) * 0.45f, 4.5f, 12.0f);
-                dl->AddCircleFilled(pos, rad, species_imgui_col(r.species_id, r.extinct ? 0.35f : 0.95f));
+                float rad = r.extinct ? 3.5f
+                                      : std::clamp(4.5f + std::sqrt((float)r.member_count) * 0.45f,
+                                                   4.5f, 12.0f);
+                dl->AddCircleFilled(pos, rad,
+                                    species_imgui_col(r.species_id, r.extinct ? 0.35f : 0.95f));
                 if (r.species_id == highlight_species_id) {
                     dl->AddCircle(pos, rad + 3.0f, IM_COL32(255, 255, 255, 230), 16, 1.6f);
                 }
@@ -782,13 +815,15 @@ void draw_mutation_tree_window(
                     float dx = mouse.x - pos.x, dy = mouse.y - pos.y;
                     if (dx * dx + dy * dy <= (rad + 5.0f) * (rad + 5.0f)) {
                         ImGui::BeginTooltip();
-                        ImGui::Text("Species #%u (n=%u, peak=%u)", r.species_id, r.member_count, r.peak_count);
-                        ImGui::Text("%s=%.3f | %s=%.3f",
-                                    gene_names[trait_x_gene], r.representative.genes[trait_x_gene],
-                                    gene_names[trait_y_gene], r.representative.genes[trait_y_gene]);
+                        ImGui::Text("Species #%u (n=%u, peak=%u)", r.species_id, r.member_count,
+                                    r.peak_count);
+                        ImGui::Text("%s=%.3f | %s=%.3f", gene_names[trait_x_gene],
+                                    r.representative.genes[trait_x_gene], gene_names[trait_y_gene],
+                                    r.representative.genes[trait_y_gene]);
                         ImGui::EndTooltip();
                         if (clicked) {
-                            highlight_species_id = (highlight_species_id == r.species_id) ? 0U : r.species_id;
+                            highlight_species_id =
+                                (highlight_species_id == r.species_id) ? 0U : r.species_id;
                         }
                     }
                 }
@@ -801,10 +836,12 @@ void draw_mutation_tree_window(
 }
 
 int measure_descendant_leaves(const eid_lineage_log_t* log, uint64_t id, int depth, int max_depth) {
-    if (depth >= max_depth) return 1;
+    if (depth >= max_depth)
+        return 1;
     const eid_lineage_entry_t* kids[8];
     uint32_t nk = eid_lineage_find_children(log, id, kids, 8U);
-    if (nk == 0U) return 1;
+    if (nk == 0U)
+        return 1;
     int sum = 0;
     for (uint32_t i = 0; i < nk; ++i) {
         sum += measure_descendant_leaves(log, kids[i]->id, depth + 1, max_depth);
@@ -812,23 +849,18 @@ int measure_descendant_leaves(const eid_lineage_log_t* log, uint64_t id, int dep
     return std::max(sum, 1);
 }
 
-void draw_pedigree_node(
-    ImDrawList* dl,
-    eid_simulation_t* sim,
-    const eid_lineage_entry_t* e,
-    ImVec2 pos,
-    bool is_center,
-    bool hovered_canvas,
-    bool clicked_canvas,
-    eid_handle_t& selected,
-    uint64_t& selected_org_id
-) {
-    if (!e) return;
+void draw_pedigree_node(ImDrawList* dl, eid_simulation_t* sim, const eid_lineage_entry_t* e,
+                        ImVec2 pos, bool is_center, bool hovered_canvas, bool clicked_canvas,
+                        eid_handle_t& selected, uint64_t& selected_org_id) {
+    if (!e)
+        return;
     bool alive = (e->death_cause == EID_DEATH_ALIVE);
     ImU32 sp_col = species_imgui_col(e->species_id, alive ? 0.95f : 0.45f);
     float rad = is_center ? 11.0f : 7.5f;
     dl->AddCircleFilled(pos, rad, sp_col);
-    dl->AddCircle(pos, rad + 2.0f, alive ? IM_COL32(70, 240, 215, 220) : IM_COL32(120, 125, 135, 160), 16, is_center ? 2.0f : 1.2f);
+    dl->AddCircle(pos, rad + 2.0f,
+                  alive ? IM_COL32(70, 240, 215, 220) : IM_COL32(120, 125, 135, 160), 16,
+                  is_center ? 2.0f : 1.2f);
     char lbl[24];
     std::snprintf(lbl, sizeof(lbl), "#%llu", (unsigned long long)e->id);
     dl->AddText(ImVec2(pos.x - 16.0f, pos.y + rad + 2.0f), IM_COL32(195, 215, 230, 220), lbl);
@@ -838,8 +870,10 @@ void draw_pedigree_node(
         float dx = m.x - pos.x, dy = m.y - pos.y;
         if (dx * dx + dy * dy <= (rad + 5.0f) * (rad + 5.0f)) {
             ImGui::BeginTooltip();
-            ImGui::Text("Org #%llu | Species #%u | Gen %u", (unsigned long long)e->id, e->species_id, e->generation);
-            ImGui::Text("Born: t=%llu | Status: %s", (unsigned long long)e->birth_tick, eid_death_cause_str(e->death_cause));
+            ImGui::Text("Org #%llu | Species #%u | Gen %u", (unsigned long long)e->id,
+                        e->species_id, e->generation);
+            ImGui::Text("Born: t=%llu | Status: %s", (unsigned long long)e->birth_tick,
+                        eid_death_cause_str(e->death_cause));
             if (e->death_cause != EID_DEATH_ALIVE) {
                 ImGui::Text("Died: t=%llu", (unsigned long long)e->death_tick);
             }
@@ -847,8 +881,7 @@ void draw_pedigree_node(
                 const eid_gene_spec_t* gs = eid_gene_spec_get((eid_gene_id_t)e->mutated_gene);
                 if (gs) {
                     ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.82f, 1.0f),
-                                       "Top Shift: %s (%+.3f) | %s",
-                                       gs->name, e->mutated_delta,
+                                       "Top Shift: %s (%+.3f) | %s", gs->name, e->mutated_delta,
                                        e->parent_b_id != 0ULL ? "Sexual" : "Asexual");
                 }
             }
@@ -871,23 +904,15 @@ void draw_pedigree_node(
     }
 }
 
-void draw_ancestors_recursive(
-    ImDrawList* dl,
-    eid_simulation_t* sim,
-    uint64_t id,
-    ImVec2 pos,
-    float span_x,
-    float step_y,
-    int depth,
-    int max_depth,
-    bool hovered_canvas,
-    bool clicked_canvas,
-    eid_handle_t& selected,
-    uint64_t& selected_org_id
-) {
-    if (depth >= max_depth || id == 0ULL) return;
+void draw_ancestors_recursive(ImDrawList* dl, eid_simulation_t* sim, uint64_t id, ImVec2 pos,
+                              float span_x, float step_y, int depth, int max_depth,
+                              bool hovered_canvas, bool clicked_canvas, eid_handle_t& selected,
+                              uint64_t& selected_org_id) {
+    if (depth >= max_depth || id == 0ULL)
+        return;
     const eid_lineage_entry_t* e = eid_lineage_find(&sim->lineage, id);
-    if (!e) return;
+    if (!e)
+        return;
 
     const eid_lineage_entry_t* pa = eid_lineage_find(&sim->lineage, e->parent_a_id);
     const eid_lineage_entry_t* pb = eid_lineage_find(&sim->lineage, e->parent_b_id);
@@ -896,42 +921,43 @@ void draw_ancestors_recursive(
         ImVec2 pos_b(pos.x + span_x * 0.5f, pos.y - step_y);
         dl->AddLine(pos_a, pos, IM_COL32(105, 165, 200, 170), 1.4f);
         dl->AddLine(pos_b, pos, IM_COL32(175, 120, 215, 170), 1.4f);
-        draw_ancestors_recursive(dl, sim, pa->id, pos_a, span_x * 0.5f, step_y, depth + 1, max_depth, hovered_canvas, clicked_canvas, selected, selected_org_id);
-        draw_ancestors_recursive(dl, sim, pb->id, pos_b, span_x * 0.5f, step_y, depth + 1, max_depth, hovered_canvas, clicked_canvas, selected, selected_org_id);
-        draw_pedigree_node(dl, sim, pa, pos_a, false, hovered_canvas, clicked_canvas, selected, selected_org_id);
-        draw_pedigree_node(dl, sim, pb, pos_b, false, hovered_canvas, clicked_canvas, selected, selected_org_id);
+        draw_ancestors_recursive(dl, sim, pa->id, pos_a, span_x * 0.5f, step_y, depth + 1,
+                                 max_depth, hovered_canvas, clicked_canvas, selected,
+                                 selected_org_id);
+        draw_ancestors_recursive(dl, sim, pb->id, pos_b, span_x * 0.5f, step_y, depth + 1,
+                                 max_depth, hovered_canvas, clicked_canvas, selected,
+                                 selected_org_id);
+        draw_pedigree_node(dl, sim, pa, pos_a, false, hovered_canvas, clicked_canvas, selected,
+                           selected_org_id);
+        draw_pedigree_node(dl, sim, pb, pos_b, false, hovered_canvas, clicked_canvas, selected,
+                           selected_org_id);
     } else if (pa) {
         ImVec2 pos_a(pos.x, pos.y - step_y);
         dl->AddLine(pos_a, pos, IM_COL32(105, 165, 200, 170), 1.4f);
-        draw_ancestors_recursive(dl, sim, pa->id, pos_a, span_x * 0.5f, step_y, depth + 1, max_depth, hovered_canvas, clicked_canvas, selected, selected_org_id);
-        draw_pedigree_node(dl, sim, pa, pos_a, false, hovered_canvas, clicked_canvas, selected, selected_org_id);
+        draw_ancestors_recursive(dl, sim, pa->id, pos_a, span_x * 0.5f, step_y, depth + 1,
+                                 max_depth, hovered_canvas, clicked_canvas, selected,
+                                 selected_org_id);
+        draw_pedigree_node(dl, sim, pa, pos_a, false, hovered_canvas, clicked_canvas, selected,
+                           selected_org_id);
     }
 }
 
-void draw_descendants_recursive(
-    ImDrawList* dl,
-    eid_simulation_t* sim,
-    uint64_t id,
-    ImVec2 pos,
-    float left_x,
-    float right_x,
-    float step_y,
-    int depth,
-    int max_depth,
-    bool hovered_canvas,
-    bool clicked_canvas,
-    eid_handle_t& selected,
-    uint64_t& selected_org_id
-) {
-    if (depth >= max_depth || id == 0ULL) return;
+void draw_descendants_recursive(ImDrawList* dl, eid_simulation_t* sim, uint64_t id, ImVec2 pos,
+                                float left_x, float right_x, float step_y, int depth, int max_depth,
+                                bool hovered_canvas, bool clicked_canvas, eid_handle_t& selected,
+                                uint64_t& selected_org_id) {
+    if (depth >= max_depth || id == 0ULL)
+        return;
     const eid_lineage_entry_t* kids[8];
     uint32_t nk = eid_lineage_find_children(&sim->lineage, id, kids, 8U);
-    if (nk == 0U) return;
+    if (nk == 0U)
+        return;
 
     int total_leaves = 0;
     int leaf_counts[8] = {0};
     for (uint32_t i = 0; i < nk; ++i) {
-        leaf_counts[i] = measure_descendant_leaves(&sim->lineage, kids[i]->id, depth + 1, max_depth);
+        leaf_counts[i] =
+            measure_descendant_leaves(&sim->lineage, kids[i]->id, depth + 1, max_depth);
         total_leaves += leaf_counts[i];
     }
 
@@ -940,24 +966,22 @@ void draw_descendants_recursive(
     for (uint32_t i = 0; i < nk; ++i) {
         float slice_w = width * ((float)leaf_counts[i] / (float)std::max(total_leaves, 1));
         ImVec2 cpos(cur_x + slice_w * 0.5f, pos.y + step_y);
-        dl->AddBezierCubic(
-            pos, ImVec2(pos.x, pos.y + step_y * 0.45f),
-            ImVec2(cpos.x, cpos.y - step_y * 0.45f), cpos,
-            IM_COL32(85, 195, 170, 175), 1.4f
-        );
-        draw_descendants_recursive(dl, sim, kids[i]->id, cpos, cur_x, cur_x + slice_w, step_y, depth + 1, max_depth, hovered_canvas, clicked_canvas, selected, selected_org_id);
-        draw_pedigree_node(dl, sim, kids[i], cpos, false, hovered_canvas, clicked_canvas, selected, selected_org_id);
+        dl->AddBezierCubic(pos, ImVec2(pos.x, pos.y + step_y * 0.45f),
+                           ImVec2(cpos.x, cpos.y - step_y * 0.45f), cpos,
+                           IM_COL32(85, 195, 170, 175), 1.4f);
+        draw_descendants_recursive(dl, sim, kids[i]->id, cpos, cur_x, cur_x + slice_w, step_y,
+                                   depth + 1, max_depth, hovered_canvas, clicked_canvas, selected,
+                                   selected_org_id);
+        draw_pedigree_node(dl, sim, kids[i], cpos, false, hovered_canvas, clicked_canvas, selected,
+                           selected_org_id);
         cur_x += slice_w;
     }
 }
 
-void draw_deep_family_tree_window(
-    eid_simulation_t* sim,
-    eid_handle_t& selected,
-    uint64_t& selected_org_id,
-    bool* p_open
-) {
-    if (!*p_open) return;
+void draw_deep_family_tree_window(eid_simulation_t* sim, eid_handle_t& selected,
+                                  uint64_t& selected_org_id, bool* p_open) {
+    if (!*p_open)
+        return;
     ImGui::SetNextWindowPos(ImVec2(348, 360), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(780, 310), ImGuiCond_FirstUseEver);
     if (!ImGui::Begin("Deep Family Tree (Pedigree)", p_open)) {
@@ -969,19 +993,25 @@ void draw_deep_family_tree_window(
     static int depth_up = 3;
     static int depth_down = 3;
 
-    ImGui::SetNextItemWidth(90.0f); ImGui::SliderInt("Up", &depth_up, 1, 5);
+    ImGui::SetNextItemWidth(90.0f);
+    ImGui::SliderInt("Up", &depth_up, 1, 5);
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(90.0f); ImGui::SliderInt("Down", &depth_down, 1, 4);
+    ImGui::SetNextItemWidth(90.0f);
+    ImGui::SliderInt("Down", &depth_down, 1, 4);
     ImGui::SameLine();
     if (ImGui::SmallButton("Center")) {
-        fam_view.pan_x = 0.0f; fam_view.pan_y = 0.0f; fam_view.zoom = 1.0f;
+        fam_view.pan_x = 0.0f;
+        fam_view.pan_y = 0.0f;
+        fam_view.zoom = 1.0f;
     }
     ImGui::SameLine();
     ImGui::TextDisabled("RMB: Pan | Wheel: Zoom | Click node to switch focus");
 
     ImVec2 avail = ImGui::GetContentRegionAvail();
-    if (avail.x < 100.0f) avail.x = 100.0f;
-    if (avail.y < 100.0f) avail.y = 100.0f;
+    if (avail.x < 100.0f)
+        avail.x = 100.0f;
+    if (avail.y < 100.0f)
+        avail.y = 100.0f;
     ImVec2 p0 = ImGui::GetCursorScreenPos();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     dl->AddRectFilled(p0, ImVec2(p0.x + avail.x, p0.y + avail.y), IM_COL32(10, 14, 22, 235), 4.0f);
@@ -991,31 +1021,35 @@ void draw_deep_family_tree_window(
     bool clicked = hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
     fam_view.handle_pan_zoom(hovered);
 
-    const eid_lineage_entry_t* self_e = (selected_org_id != 0ULL) ? eid_lineage_find(&sim->lineage, selected_org_id) : nullptr;
+    const eid_lineage_entry_t* self_e =
+        (selected_org_id != 0ULL) ? eid_lineage_find(&sim->lineage, selected_org_id) : nullptr;
     if (self_e) {
-        ImVec2 center(p0.x + avail.x * 0.5f + fam_view.pan_x, p0.y + avail.y * 0.5f + fam_view.pan_y);
+        ImVec2 center(p0.x + avail.x * 0.5f + fam_view.pan_x,
+                      p0.y + avail.y * 0.5f + fam_view.pan_y);
         float step_y = 48.0f * fam_view.zoom;
         float anc_span = std::max(280.0f, avail.x * 0.55f) * fam_view.zoom;
         int total_desc = measure_descendant_leaves(&sim->lineage, self_e->id, 0, depth_down);
         float desc_span = std::max(avail.x * 0.85f, (float)total_desc * 58.0f) * fam_view.zoom;
 
-        draw_ancestors_recursive(dl, sim, self_e->id, center, anc_span, step_y, 0, depth_up, hovered, clicked, selected, selected_org_id);
-        draw_descendants_recursive(dl, sim, self_e->id, center, center.x - desc_span * 0.5f, center.x + desc_span * 0.5f, step_y, 0, depth_down, hovered, clicked, selected, selected_org_id);
-        draw_pedigree_node(dl, sim, self_e, center, true, hovered, clicked, selected, selected_org_id);
+        draw_ancestors_recursive(dl, sim, self_e->id, center, anc_span, step_y, 0, depth_up,
+                                 hovered, clicked, selected, selected_org_id);
+        draw_descendants_recursive(dl, sim, self_e->id, center, center.x - desc_span * 0.5f,
+                                   center.x + desc_span * 0.5f, step_y, 0, depth_down, hovered,
+                                   clicked, selected, selected_org_id);
+        draw_pedigree_node(dl, sim, self_e, center, true, hovered, clicked, selected,
+                           selected_org_id);
     } else {
-        dl->AddText(ImVec2(p0.x + 16.0f, p0.y + 16.0f), IM_COL32(150, 165, 180, 200),
-                    "Select an organism (Inspect tool) to explore its multi-generation Family Tree.");
+        dl->AddText(
+            ImVec2(p0.x + 16.0f, p0.y + 16.0f), IM_COL32(150, 165, 180, 200),
+            "Select an organism (Inspect tool) to explore its multi-generation Family Tree.");
     }
 
     dl->PopClipRect();
     ImGui::End();
 }
 
-void draw_family_pedigree(
-    eid_simulation_t* sim,
-    eid_handle_t& selected,
-    uint64_t& selected_org_id
-) {
+void draw_family_pedigree(eid_simulation_t* sim, eid_handle_t& selected,
+                          uint64_t& selected_org_id) {
     if (selected_org_id == 0ULL) {
         ImGui::TextDisabled("Select an organism to view its diploid Family Tree.");
         return;
@@ -1041,7 +1075,8 @@ void draw_family_pedigree(
     ImVec2 mouse = ImGui::GetMousePos();
     bool clicked = ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
 
-    auto draw_node = [&](const eid_lineage_entry_t* e, ImVec2 pos, const char* tag, bool is_center) {
+    auto draw_node = [&](const eid_lineage_entry_t* e, ImVec2 pos, const char* tag,
+                         bool is_center) {
         bool alive = (e && e->death_cause == EID_DEATH_ALIVE);
         ImU32 fill = is_center ? IM_COL32(45, 220, 195, 255)
                                : (alive ? IM_COL32(40, 170, 210, 230) : IM_COL32(80, 86, 96, 180));
@@ -1053,8 +1088,8 @@ void draw_family_pedigree(
             float dx = mouse.x - pos.x, dy = mouse.y - pos.y;
             if (dx * dx + dy * dy <= 144.0f) {
                 ImGui::BeginTooltip();
-                ImGui::Text("Org #%llu | Species #%u | Gen %u",
-                            (unsigned long long)e->id, e->species_id, e->generation);
+                ImGui::Text("Org #%llu | Species #%u | Gen %u", (unsigned long long)e->id,
+                            e->species_id, e->generation);
                 ImGui::Text("Status: %s", eid_death_cause_str(e->death_cause));
                 ImGui::EndTooltip();
 
@@ -1081,12 +1116,14 @@ void draw_family_pedigree(
 
     if (pa) {
         dl->AddLine(pos_pa, center, IM_COL32(110, 150, 180, 180), 1.5f);
-        char lbl[24]; std::snprintf(lbl, sizeof(lbl), "#%llu", (unsigned long long)pa->id);
+        char lbl[24];
+        std::snprintf(lbl, sizeof(lbl), "#%llu", (unsigned long long)pa->id);
         draw_node(pa, pos_pa, lbl, false);
     }
     if (pb) {
         dl->AddLine(pos_pb, center, IM_COL32(165, 120, 210, 180), 1.5f);
-        char lbl[24]; std::snprintf(lbl, sizeof(lbl), "#%llu", (unsigned long long)pb->id);
+        char lbl[24];
+        std::snprintf(lbl, sizeof(lbl), "#%llu", (unsigned long long)pb->id);
         draw_node(pb, pos_pb, lbl, false);
     }
 
@@ -1094,11 +1131,13 @@ void draw_family_pedigree(
         float cx = p0.x + avail.x * (((float)c + 1.0f) / (float)(n_child + 1U));
         ImVec2 pos_c(cx, p0.y + 124.0f);
         dl->AddLine(center, pos_c, IM_COL32(90, 180, 160, 180), 1.4f);
-        char lbl[24]; std::snprintf(lbl, sizeof(lbl), "#%llu", (unsigned long long)children[c]->id);
+        char lbl[24];
+        std::snprintf(lbl, sizeof(lbl), "#%llu", (unsigned long long)children[c]->id);
         draw_node(children[c], pos_c, lbl, false);
     }
 
-    char slbl[24]; std::snprintf(slbl, sizeof(slbl), "#%llu", (unsigned long long)selected_org_id);
+    char slbl[24];
+    std::snprintf(slbl, sizeof(slbl), "#%llu", (unsigned long long)selected_org_id);
     draw_node(self_e, center, slbl, true);
 }
 
@@ -1122,9 +1161,11 @@ struct GuiInputState {
 };
 
 void scroll_callback(GLFWwindow* win, double /*xoff*/, double yoff) {
-    if (ImGui::GetIO().WantCaptureMouse) return;
+    if (ImGui::GetIO().WantCaptureMouse)
+        return;
     auto* st = static_cast<GuiInputState*>(glfwGetWindowUserPointer(win));
-    if (!st || !st->cam) return;
+    if (!st || !st->cam)
+        return;
     double mx = 0.0, my = 0.0;
     glfwGetCursorPos(win, &mx, &my);
     float factor = (yoff > 0.0) ? 1.15f : (1.0f / 1.15f);
@@ -1160,7 +1201,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    GLFWwindow* window = glfwCreateWindow(1520, 900, "Eidolon — Evolutionary Biosphere Research Workstation", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(
+        1520, 900, "Eidolon — Evolutionary Biosphere Research Workstation", nullptr, nullptr);
     if (!window) {
         std::fprintf(stderr, "Failed to create OpenGL 4.5 GLFW window.\n");
         glfwTerminate();
@@ -1210,32 +1252,30 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
 
     /* Cache uniform locations once at startup (zero driver lookups per frame) */
     const GLint uf_world_rect = glGetUniformLocation(field_prog, "u_world_rect");
-    const GLint uf_cam        = glGetUniformLocation(field_prog, "u_cam");
-    const GLint uf_viewport   = glGetUniformLocation(field_prog, "u_viewport");
-    const GLint uf_nut_scale  = glGetUniformLocation(field_prog, "u_nutrient_scale");
-    const GLint uf_nut_w      = glGetUniformLocation(field_prog, "u_nutrient_w");
-    const GLint uf_tox_w      = glGetUniformLocation(field_prog, "u_toxicity_w");
-    const GLint uf_pher_w     = glGetUniformLocation(field_prog, "u_pheromone_w");
-    const GLint uf_temp_w     = glGetUniformLocation(field_prog, "u_temperature_w");
-    const GLint uf_carr_w     = glGetUniformLocation(field_prog, "u_carrion_w");
-    const GLint uf_light      = glGetUniformLocation(field_prog, "u_light");
-    const GLint uf_time       = glGetUniformLocation(field_prog, "u_time");
-    const GLint uf_sea_level  = glGetUniformLocation(field_prog, "u_sea_level");
-    const GLint uf_storm      = glGetUniformLocation(field_prog, "u_storm");
+    const GLint uf_cam = glGetUniformLocation(field_prog, "u_cam");
+    const GLint uf_viewport = glGetUniformLocation(field_prog, "u_viewport");
+    const GLint uf_nut_scale = glGetUniformLocation(field_prog, "u_nutrient_scale");
+    const GLint uf_nut_w = glGetUniformLocation(field_prog, "u_nutrient_w");
+    const GLint uf_tox_w = glGetUniformLocation(field_prog, "u_toxicity_w");
+    const GLint uf_pher_w = glGetUniformLocation(field_prog, "u_pheromone_w");
+    const GLint uf_temp_w = glGetUniformLocation(field_prog, "u_temperature_w");
+    const GLint uf_carr_w = glGetUniformLocation(field_prog, "u_carrion_w");
+    const GLint uf_light = glGetUniformLocation(field_prog, "u_light");
+    const GLint uf_time = glGetUniformLocation(field_prog, "u_time");
+    const GLint uf_sea_level = glGetUniformLocation(field_prog, "u_sea_level");
+    const GLint uf_storm = glGetUniformLocation(field_prog, "u_storm");
 
-    const GLint uo_cam           = glGetUniformLocation(org_prog, "u_cam");
-    const GLint uo_viewport      = glGetUniformLocation(org_prog, "u_viewport");
-    const GLint uo_time          = glGetUniformLocation(org_prog, "u_time");
-    const GLint uo_vis_mode      = glGetUniformLocation(org_prog, "u_vis_mode");
+    const GLint uo_cam = glGetUniformLocation(org_prog, "u_cam");
+    const GLint uo_viewport = glGetUniformLocation(org_prog, "u_viewport");
+    const GLint uo_time = glGetUniformLocation(org_prog, "u_time");
+    const GLint uo_vis_mode = glGetUniformLocation(org_prog, "u_vis_mode");
     const GLint uo_has_highlight = glGetUniformLocation(org_prog, "u_has_highlight");
     const GLint uo_highlight_hue = glGetUniformLocation(org_prog, "u_highlight_hue");
 
-    const GLint ub_bloom_int     = glGetUniformLocation(bloom_prog, "u_bloom_intensity");
+    const GLint ub_bloom_int = glGetUniformLocation(bloom_prog, "u_bloom_intensity");
 
-    const float quad_verts[12] = {
-        -1.0f, -1.0f,  1.0f, -1.0f,  1.0f,  1.0f,
-        -1.0f, -1.0f,  1.0f,  1.0f, -1.0f,  1.0f
-    };
+    const float quad_verts[12] = {-1.0f, -1.0f, 1.0f, -1.0f, 1.0f,  1.0f,
+                                  -1.0f, -1.0f, 1.0f, 1.0f,  -1.0f, 1.0f};
 
     GLuint quad_vao = 0, quad_vbo = 0;
     glGenVertexArrays(1, &quad_vao);
@@ -1266,8 +1306,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         const GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
         glBufferStorage(GL_ARRAY_BUFFER, (GLsizeiptr)(slot_bytes * kInstSlots), nullptr, flags);
         mapped_inst = static_cast<eid_organism_instance_t*>(
-            glMapBufferRange(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(slot_bytes * kInstSlots), flags)
-        );
+            glMapBufferRange(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(slot_bytes * kInstSlots), flags));
         if (mapped_inst != nullptr) {
             persistent_vbo = true;
         }
@@ -1276,23 +1315,74 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)slot_bytes, nullptr, GL_STREAM_DRAW);
     }
     GLsizei stride = (GLsizei)sizeof(eid_organism_instance_t);
-    glEnableVertexAttribArray(1);  glVertexAttribPointer(1,  2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, pos_x));        glVertexAttribDivisor(1, 1);
-    glEnableVertexAttribArray(2);  glVertexAttribPointer(2,  2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, vel_x));        glVertexAttribDivisor(2, 1);
-    glEnableVertexAttribArray(3);  glVertexAttribPointer(3,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, radius));       glVertexAttribDivisor(3, 1);
-    glEnableVertexAttribArray(4);  glVertexAttribPointer(4,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, energy_norm));  glVertexAttribDivisor(4, 1);
-    glEnableVertexAttribArray(5);  glVertexAttribPointer(5,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, health));       glVertexAttribDivisor(5, 1);
-    glEnableVertexAttribArray(6);  glVertexAttribPointer(6,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, species_hue));  glVertexAttribDivisor(6, 1);
-    glEnableVertexAttribArray(7);  glVertexAttribPointer(7,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, food_pref));    glVertexAttribDivisor(7, 1);
-    glEnableVertexAttribArray(8);  glVertexAttribPointer(8,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, behaviour));    glVertexAttribDivisor(8, 1);
-    glEnableVertexAttribArray(9);  glVertexAttribPointer(9,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, armor));        glVertexAttribDivisor(9, 1);
-    glEnableVertexAttribArray(10); glVertexAttribPointer(10, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, infected));     glVertexAttribDivisor(10, 1);
-    glEnableVertexAttribArray(11); glVertexAttribPointer(11, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, detritivory));  glVertexAttribDivisor(11, 1);
-    glEnableVertexAttribArray(12); glVertexAttribPointer(12, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, camouflage));   glVertexAttribDivisor(12, 1);
-    glEnableVertexAttribArray(13); glVertexAttribPointer(13, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, gut_norm));     glVertexAttribDivisor(13, 1);
-    glEnableVertexAttribArray(14); glVertexAttribPointer(14, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, growth_stage)); glVertexAttribDivisor(14, 1);
-    glEnableVertexAttribArray(15); glVertexAttribPointer(15, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, segments));     glVertexAttribDivisor(15, 1);
-    glEnableVertexAttribArray(16); glVertexAttribPointer(16, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, fin_size));     glVertexAttribDivisor(16, 1);
-    glEnableVertexAttribArray(17); glVertexAttribPointer(17, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, sleep_state));  glVertexAttribDivisor(17, 1);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, pos_x));
+    glVertexAttribDivisor(1, 1);
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, vel_x));
+    glVertexAttribDivisor(2, 1);
+    glEnableVertexAttribArray(3);
+    glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, radius));
+    glVertexAttribDivisor(3, 1);
+    glEnableVertexAttribArray(4);
+    glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, energy_norm));
+    glVertexAttribDivisor(4, 1);
+    glEnableVertexAttribArray(5);
+    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, health));
+    glVertexAttribDivisor(5, 1);
+    glEnableVertexAttribArray(6);
+    glVertexAttribPointer(6, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, species_hue));
+    glVertexAttribDivisor(6, 1);
+    glEnableVertexAttribArray(7);
+    glVertexAttribPointer(7, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, food_pref));
+    glVertexAttribDivisor(7, 1);
+    glEnableVertexAttribArray(8);
+    glVertexAttribPointer(8, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, behaviour));
+    glVertexAttribDivisor(8, 1);
+    glEnableVertexAttribArray(9);
+    glVertexAttribPointer(9, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, armor));
+    glVertexAttribDivisor(9, 1);
+    glEnableVertexAttribArray(10);
+    glVertexAttribPointer(10, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, infected));
+    glVertexAttribDivisor(10, 1);
+    glEnableVertexAttribArray(11);
+    glVertexAttribPointer(11, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, detritivory));
+    glVertexAttribDivisor(11, 1);
+    glEnableVertexAttribArray(12);
+    glVertexAttribPointer(12, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, camouflage));
+    glVertexAttribDivisor(12, 1);
+    glEnableVertexAttribArray(13);
+    glVertexAttribPointer(13, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, gut_norm));
+    glVertexAttribDivisor(13, 1);
+    glEnableVertexAttribArray(14);
+    glVertexAttribPointer(14, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, growth_stage));
+    glVertexAttribDivisor(14, 1);
+    glEnableVertexAttribArray(15);
+    glVertexAttribPointer(15, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, segments));
+    glVertexAttribDivisor(15, 1);
+    glEnableVertexAttribArray(16);
+    glVertexAttribPointer(16, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, fin_size));
+    glVertexAttribDivisor(16, 1);
+    glEnableVertexAttribArray(17);
+    glVertexAttribPointer(17, 1, GL_FLOAT, GL_FALSE, stride,
+                          (void*)offsetof(eid_organism_instance_t, sleep_state));
+    glVertexAttribDivisor(17, 1);
 
     /* Offscreen HDR Scene FBO for bioluminescent bloom */
     GLuint scene_fbo = 0, scene_tex = 0;
@@ -1303,7 +1393,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     uint32_t gw = sim.world.config.grid_width;
     uint32_t gh = sim.world.config.grid_height;
     GLuint tex_nutr = create_field_texture(gw, gh);
-    GLuint tex_tox  = create_field_texture(gw, gh);
+    GLuint tex_tox = create_field_texture(gw, gh);
     GLuint tex_pher = create_field_texture(gw, gh);
     GLuint tex_temp = create_field_texture(gw, gh);
     GLuint tex_carr = create_field_texture(gw, gh);
@@ -1313,7 +1403,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     GLuint tex_fruits = create_field_texture(gw, gh);
     glActiveTexture(GL_TEXTURE5);
     glBindTexture(GL_TEXTURE_2D, tex_elev);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.elevation);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT,
+                    sim.world.elevation);
     bool elev_dirty = false;
     bool fields_dirty = true;
 
@@ -1332,7 +1423,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     bool frame_budget_60fps = true;
     double last_sim_ms = 0.0;
     int vis_mode = (int)EID_VIS_SPECIES;
-    float w_nutrient = 0.85f, w_carrion = 0.90f, w_toxicity = 0.85f, w_pheromone = 0.70f, w_temperature = 0.0f;
+    float w_nutrient = 0.85f, w_carrion = 0.90f, w_toxicity = 0.85f, w_pheromone = 0.70f,
+          w_temperature = 0.0f;
     float bloom_intensity = 0.45f;
     WorldTool tool = WorldTool::Inspect;
     float brush_radius = 22.0f;
@@ -1356,8 +1448,10 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         glfwPollEvents();
         int fb_w = 1520, fb_h = 900;
         glfwGetFramebufferSize(window, &fb_w, &fb_h);
-        if (fb_w < 1) fb_w = 1;
-        if (fb_h < 1) fb_h = 1;
+        if (fb_w < 1)
+            fb_w = 1;
+        if (fb_h < 1)
+            fb_h = 1;
         cam.viewport_w = (float)fb_w;
         cam.viewport_h = (float)fb_h;
 
@@ -1371,7 +1465,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
             glBindFramebuffer(GL_FRAMEBUFFER, scene_fbo);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, scene_tex, 0);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, scene_tex,
+                                   0);
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
         }
 
@@ -1398,7 +1493,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             if (lmb) {
                 eid_vec2_t wp = eid_camera_screen_to_world(&cam, (float)mx, (float)my);
                 if (tool == WorldTool::Inspect) {
-                    eid_handle_t picked = eid_pick_organism(&sim.organisms, wp.x, wp.y, 12.0f / std::max(cam.zoom, 0.25f));
+                    eid_handle_t picked = eid_pick_organism(&sim.organisms, wp.x, wp.y,
+                                                            12.0f / std::max(cam.zoom, 0.25f));
                     if (eid_entity_pool_is_valid(&sim.organisms.pool, picked)) {
                         selected = picked;
                         selected_org_id = sim.organisms.id[picked.index];
@@ -1434,12 +1530,15 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 }
                 if (frame_budget_60fps && s + 1 < ticks_per_frame) {
                     double elapsed_ms = std::chrono::duration<double, std::milli>(
-                        std::chrono::steady_clock::now() - t_sim0).count();
-                    if (elapsed_ms >= 10.5) break;
+                                            std::chrono::steady_clock::now() - t_sim0)
+                                            .count();
+                    if (elapsed_ms >= 10.5)
+                        break;
                 }
             }
-            last_sim_ms = std::chrono::duration<double, std::milli>(
-                std::chrono::steady_clock::now() - t_sim0).count();
+            last_sim_ms =
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_sim0)
+                    .count();
             fields_dirty = true;
             if (hist_herb.size() >= kHistMax) {
                 hist_herb.erase(hist_herb.begin());
@@ -1479,38 +1578,65 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         }
 
         if (elev_dirty) {
-            glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, tex_elev);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.elevation);
+            glActiveTexture(GL_TEXTURE5);
+            glBindTexture(GL_TEXTURE_2D, tex_elev);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT,
+                            sim.world.elevation);
             elev_dirty = false;
         }
         if (fields_dirty) {
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex_nutr);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.nutrients);
-            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, tex_tox);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.toxicity);
-            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, tex_pher);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.pheromone);
-            glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, tex_temp);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.temperature);
-            glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, tex_carr);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.carrion);
-            glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, tex_plank);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.plankton);
-            glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, tex_microbes);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.microbes);
-            glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, tex_fruits);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.fruits);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, tex_nutr);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT,
+                            sim.world.nutrients);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, tex_tox);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT,
+                            sim.world.toxicity);
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, tex_pher);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT,
+                            sim.world.pheromone);
+            glActiveTexture(GL_TEXTURE3);
+            glBindTexture(GL_TEXTURE_2D, tex_temp);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT,
+                            sim.world.temperature);
+            glActiveTexture(GL_TEXTURE4);
+            glBindTexture(GL_TEXTURE_2D, tex_carr);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT,
+                            sim.world.carrion);
+            glActiveTexture(GL_TEXTURE6);
+            glBindTexture(GL_TEXTURE_2D, tex_plank);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT,
+                            sim.world.plankton);
+            glActiveTexture(GL_TEXTURE7);
+            glBindTexture(GL_TEXTURE_2D, tex_microbes);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT,
+                            sim.world.microbes);
+            glActiveTexture(GL_TEXTURE8);
+            glBindTexture(GL_TEXTURE_2D, tex_fruits);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT,
+                            sim.world.fruits);
             fields_dirty = false;
         } else {
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex_nutr);
-            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, tex_tox);
-            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, tex_pher);
-            glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, tex_temp);
-            glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, tex_carr);
-            glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, tex_elev);
-            glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, tex_plank);
-            glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, tex_microbes);
-            glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, tex_fruits);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, tex_nutr);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, tex_tox);
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, tex_pher);
+            glActiveTexture(GL_TEXTURE3);
+            glBindTexture(GL_TEXTURE_2D, tex_temp);
+            glActiveTexture(GL_TEXTURE4);
+            glBindTexture(GL_TEXTURE_2D, tex_carr);
+            glActiveTexture(GL_TEXTURE5);
+            glBindTexture(GL_TEXTURE_2D, tex_elev);
+            glActiveTexture(GL_TEXTURE6);
+            glBindTexture(GL_TEXTURE_2D, tex_plank);
+            glActiveTexture(GL_TEXTURE7);
+            glBindTexture(GL_TEXTURE_2D, tex_microbes);
+            glActiveTexture(GL_TEXTURE8);
+            glBindTexture(GL_TEXTURE_2D, tex_fruits);
         }
 
         uint32_t inst_count = 0U;
@@ -1524,12 +1650,16 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             eid_render_snapshot_t slot_snap = snap;
             base_instance = cur_slot * cfg.max_population;
             slot_snap.instances = mapped_inst + base_instance;
-            inst_count = eid_render_snapshot_build(&slot_snap, &sim.organisms, sim.stats.tick, (eid_vis_mode_t)vis_mode);
+            inst_count = eid_render_snapshot_build(&slot_snap, &sim.organisms, sim.stats.tick,
+                                                   (eid_vis_mode_t)vis_mode);
         } else {
-            inst_count = eid_render_snapshot_build(&snap, &sim.organisms, sim.stats.tick, (eid_vis_mode_t)vis_mode);
+            inst_count = eid_render_snapshot_build(&snap, &sim.organisms, sim.stats.tick,
+                                                   (eid_vis_mode_t)vis_mode);
             glBindBuffer(GL_ARRAY_BUFFER, inst_vbo);
             if (inst_count > 0U) {
-                glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(inst_count * sizeof(eid_organism_instance_t)), snap.instances);
+                glBufferSubData(GL_ARRAY_BUFFER, 0,
+                                (GLsizeiptr)(inst_count * sizeof(eid_organism_instance_t)),
+                                snap.instances);
             }
         }
 
@@ -1569,7 +1699,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             glUniform1f(uo_highlight_hue, species_hue_f(highlight_species_id));
             glBindVertexArray(org_vao);
             if (persistent_vbo) {
-                glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, 6, (GLsizei)inst_count, (GLuint)base_instance);
+                glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, 6, (GLsizei)inst_count,
+                                                  (GLuint)base_instance);
                 slot_fences[cur_slot] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
                 cur_slot = (cur_slot + 1U) % kInstSlots;
             } else {
@@ -1620,23 +1751,26 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         /* World-Space Selected Organism HUD Reticle */
         if (eid_entity_pool_is_valid(&sim.organisms.pool, selected)) {
             uint32_t idx = selected.index;
-            eid_vec2_t sc = eid_camera_world_to_screen(&cam, sim.organisms.pos_x[idx], sim.organisms.pos_y[idx]);
+            eid_vec2_t sc = eid_camera_world_to_screen(&cam, sim.organisms.pos_x[idx],
+                                                       sim.organisms.pos_y[idx]);
             ImDrawList* bg = ImGui::GetBackgroundDrawList();
             float r_px = std::max(sim.organisms.body_size[idx] * 3.8f * cam.zoom, 10.0f);
             float sense_px = sim.organisms.sensory_radius[idx] * cam.zoom;
             bg->AddCircle(ImVec2(sc.x, sc.y), sense_px, IM_COL32(60, 220, 200, 55), 48, 1.0f);
             bg->AddCircle(ImVec2(sc.x, sc.y), r_px, IM_COL32(80, 245, 220, 230), 24, 1.8f);
             eid_vec2_t tip = eid_camera_world_to_screen(
-                &cam,
-                sim.organisms.pos_x[idx] + sim.organisms.vel_x[idx] * 0.4f,
-                sim.organisms.pos_y[idx] + sim.organisms.vel_y[idx] * 0.4f
-            );
-            bg->AddLine(ImVec2(sc.x, sc.y), ImVec2(tip.x, tip.y), IM_COL32(140, 255, 240, 210), 1.6f);
+                &cam, sim.organisms.pos_x[idx] + sim.organisms.vel_x[idx] * 0.4f,
+                sim.organisms.pos_y[idx] + sim.organisms.vel_y[idx] * 0.4f);
+            bg->AddLine(ImVec2(sc.x, sc.y), ImVec2(tip.x, tip.y), IM_COL32(140, 255, 240, 210),
+                        1.6f);
 
             uint32_t tgt = sim.hunt_target[idx];
-            if (tgt != EIDOLON_INVALID_INDEX && tgt < sim.organisms.high_water && sim.organisms.pool.alive[tgt]) {
-                eid_vec2_t ts = eid_camera_world_to_screen(&cam, sim.organisms.pos_x[tgt], sim.organisms.pos_y[tgt]);
-                bg->AddLine(ImVec2(sc.x, sc.y), ImVec2(ts.x, ts.y), IM_COL32(255, 85, 110, 180), 1.5f);
+            if (tgt != EIDOLON_INVALID_INDEX && tgt < sim.organisms.high_water &&
+                sim.organisms.pool.alive[tgt]) {
+                eid_vec2_t ts = eid_camera_world_to_screen(&cam, sim.organisms.pos_x[tgt],
+                                                           sim.organisms.pos_y[tgt]);
+                bg->AddLine(ImVec2(sc.x, sc.y), ImVec2(ts.x, ts.y), IM_COL32(255, 85, 110, 180),
+                            1.5f);
             }
         }
 
@@ -1644,17 +1778,26 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::SetNextWindowPos(ImVec2(12, 12), ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(325, 650), ImGuiCond_FirstUseEver);
         ImGui::Begin("Eidolon Biosphere Lab");
-        if (ImGui::Button(sim.paused ? "Resume" : "Pause", ImVec2(85, 0))) sim.paused = !sim.paused;
+        if (ImGui::Button(sim.paused ? "Resume" : "Pause", ImVec2(85, 0)))
+            sim.paused = !sim.paused;
         ImGui::SameLine();
         if (ImGui::Button("Step", ImVec2(60, 0))) {
-            bool wp = sim.paused; sim.paused = false; eid_simulation_step(&sim); sim.paused = wp;
+            bool wp = sim.paused;
+            sim.paused = false;
+            eid_simulation_step(&sim);
+            sim.paused = wp;
         }
         ImGui::SameLine();
         if (ImGui::Button("Reset", ImVec2(65, 0))) {
             eid_simulation_reset(&sim);
-            hist_herb.clear(); hist_pred.clear(); hist_scav.clear();
-            hist_inf.clear(); hist_entropy.clear(); hist_muller.clear();
-            hist_phase_h.clear(); hist_phase_p.clear();
+            hist_herb.clear();
+            hist_pred.clear();
+            hist_scav.clear();
+            hist_inf.clear();
+            hist_entropy.clear();
+            hist_muller.clear();
+            hist_phase_h.clear();
+            hist_phase_p.clear();
             selected = eid_handle_invalid();
             selected_org_id = 0ULL;
             highlight_species_id = 0U;
@@ -1669,33 +1812,42 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
 
         ImGui::SeparatorText("Interactive World Tool");
         int t_int = (int)tool;
-        ImGui::RadioButton("Inspect", &t_int, 0); ImGui::SameLine();
-        ImGui::RadioButton("Food", &t_int, 1); ImGui::SameLine();
+        ImGui::RadioButton("Inspect", &t_int, 0);
+        ImGui::SameLine();
+        ImGui::RadioButton("Food", &t_int, 1);
+        ImGui::SameLine();
         ImGui::RadioButton("Toxicity", &t_int, 2);
-        ImGui::RadioButton("Herbivore", &t_int, 3); ImGui::SameLine();
-        ImGui::RadioButton("Predator", &t_int, 4); ImGui::SameLine();
+        ImGui::RadioButton("Herbivore", &t_int, 3);
+        ImGui::SameLine();
+        ImGui::RadioButton("Predator", &t_int, 4);
+        ImGui::SameLine();
         ImGui::RadioButton("Scavenger", &t_int, 5);
-        ImGui::RadioButton("Symbiont", &t_int, 6); ImGui::SameLine();
-        ImGui::RadioButton("Parasite", &t_int, 7); ImGui::SameLine();
+        ImGui::RadioButton("Symbiont", &t_int, 6);
+        ImGui::SameLine();
+        ImGui::RadioButton("Parasite", &t_int, 7);
+        ImGui::SameLine();
         ImGui::RadioButton("Aquatic", &t_int, 8);
         tool = (WorldTool)t_int;
         ImGui::SliderFloat("Brush Radius", &brush_radius, 6.0f, 64.0f);
 
         ImGui::SeparatorText("Biological Realism Rules");
-        ImGui::Checkbox("Sexual Diploid", &sim.config.sexual_reproduction); ImGui::SameLine();
+        ImGui::Checkbox("Sexual Diploid", &sim.config.sexual_reproduction);
+        ImGui::SameLine();
         ImGui::Checkbox("Pathogens", &sim.config.pathogens_enabled);
-        ImGui::Checkbox("Predation", &sim.config.predation_enabled); ImGui::SameLine();
+        ImGui::Checkbox("Predation", &sim.config.predation_enabled);
+        ImGui::SameLine();
         ImGui::Checkbox("Pheromones", &sim.config.pheromones_enabled);
-        ImGui::Checkbox("Seasons/Light", &sim.config.seasons_enabled); ImGui::SameLine();
+        ImGui::Checkbox("Seasons/Light", &sim.config.seasons_enabled);
+        ImGui::SameLine();
         ImGui::Checkbox("Neural Brains", &sim.config.use_neural_brains);
-        ImGui::Checkbox("Mutation", &sim.config.mutation_enabled); ImGui::SameLine();
+        ImGui::Checkbox("Mutation", &sim.config.mutation_enabled);
+        ImGui::SameLine();
         ImGui::Checkbox("Recycling", &sim.config.recycling_enabled);
 
         ImGui::SeparatorText("Visuals, Bloom & Layers");
-        const char* vis_names[] = {
-            "Natural", "Species", "Genetic Sim", "Energy", "Density", "Resources",
-            "Chemicals", "Temperature", "Toxicity", "Behaviour", "Lineage", "Predator/Prey"
-        };
+        const char* vis_names[] = {"Natural",  "Species",   "Genetic Sim", "Energy",
+                                   "Density",  "Resources", "Chemicals",   "Temperature",
+                                   "Toxicity", "Behaviour", "Lineage",     "Predator/Prey"};
         ImGui::Combo("Mode", &vis_mode, vis_names, 12);
         ImGui::SliderFloat("Bloom Glow", &bloom_intensity, 0.0f, 1.5f);
         ImGui::SliderFloat("Plants/Nutrients", &w_nutrient, 0.0f, 1.0f);
@@ -1708,10 +1860,13 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::Checkbox("Show Relationship Arcs", &show_rel_arcs);
 
         ImGui::SeparatorText("Environmental Disturbances");
-        if (ImGui::Button("Collapse -50%")) eid_disturbance_apply(&sim, EID_DISTURB_RESOURCE_COLLAPSE, 0.50f);
+        if (ImGui::Button("Collapse -50%"))
+            eid_disturbance_apply(&sim, EID_DISTURB_RESOURCE_COLLAPSE, 0.50f);
         ImGui::SameLine();
-        if (ImGui::Button("Influx +50%")) eid_disturbance_apply(&sim, EID_DISTURB_NUTRIENT_INFLUX, 0.50f);
-        if (ImGui::Button("Heat Wave +5C")) eid_disturbance_apply(&sim, EID_DISTURB_TEMP_SHIFT, 5.0f);
+        if (ImGui::Button("Influx +50%"))
+            eid_disturbance_apply(&sim, EID_DISTURB_NUTRIENT_INFLUX, 0.50f);
+        if (ImGui::Button("Heat Wave +5C"))
+            eid_disturbance_apply(&sim, EID_DISTURB_TEMP_SHIFT, 5.0f);
 
         ImGui::SeparatorText("Checkpoints & Live SQLite");
         if (ImGui::Button("Save Checkpoint")) {
@@ -1748,7 +1903,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::End();
 
         /* Interactive Mutation Tree & Deep Family Tree Windows */
-        draw_mutation_tree_window(&sim.species, sim.stats.tick, highlight_species_id, &show_phylo_tree);
+        draw_mutation_tree_window(&sim.species, sim.stats.tick, highlight_species_id,
+                                  &show_phylo_tree);
         draw_deep_family_tree_window(&sim, selected, selected_org_id, &show_family_tree);
 
         /* Right Panel: Inspector + Family Tree Pedigree */
@@ -1766,14 +1922,14 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                             eid_life_stage_str(sim.organisms.life_stage[idx]),
                             behaviour_name(sim.organisms.behaviour[idx]),
                             sim.organisms.infected[idx] ? "INFECTED" : "Healthy");
-                ImGui::Text("Born: t=%llu | Age: %.1fs / %.0fs | %s",
-                            (unsigned long long)sim.organisms.birth_tick[idx],
-                            sim.organisms.age[idx],
-                            sim.organisms.genomes[idx].genes[EID_GENE_LIFESPAN],
-                            sim.organisms.genomes[idx].genes[EID_GENE_AQUATIC] >= 0.50f ? "Aquatic" : "Terrestrial");
+                ImGui::Text(
+                    "Born: t=%llu | Age: %.1fs / %.0fs | %s",
+                    (unsigned long long)sim.organisms.birth_tick[idx], sim.organisms.age[idx],
+                    sim.organisms.genomes[idx].genes[EID_GENE_LIFESPAN],
+                    sim.organisms.genomes[idx].genes[EID_GENE_AQUATIC] >= 0.50f ? "Aquatic"
+                                                                                : "Terrestrial");
                 ImGui::Text("Growth: %.0f%% | Gut: %.2f | Armor: %.2f (+%.2f)",
-                            sim.organisms.growth_stage[idx] * 100.0f,
-                            sim.organisms.gut_food[idx],
+                            sim.organisms.growth_stage[idx] * 100.0f, sim.organisms.gut_food[idx],
                             sim.organisms.genomes[idx].genes[EID_GENE_ARMOR],
                             sim.organisms.induced_armor[idx]);
                 ImGui::Text("Acclimated Temp: %.1fC (Genetic: %.1fC)",
@@ -1787,12 +1943,15 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 const uint8_t ss = sim.organisms.sleep_state[idx];
                 const float ap = sim.organisms.genomes[idx].genes[EID_GENE_ACTIVITY_PHASE];
                 const char* sstr = (ss == 2U) ? "Torpor" : ((ss == 1U) ? "Sleeping" : "Awake");
-                const char* nstr = (ap < 0.35f) ? "Nocturnal" : ((ap > 0.65f) ? "Diurnal" : "Crepuscular");
+                const char* nstr =
+                    (ap < 0.35f) ? "Nocturnal" : ((ap > 0.65f) ? "Diurnal" : "Crepuscular");
                 ImGui::Text("State: %s | Niche: %s", sstr, nstr);
                 ImGui::Text("Memory: Food (%.0f,%.0f %.2f) | Danger (%.0f,%.0f %.2f)",
-                            sim.organisms.mem_food_x[idx], sim.organisms.mem_food_y[idx], sim.organisms.mem_food_val[idx],
-                            sim.organisms.mem_danger_x[idx], sim.organisms.mem_danger_y[idx], sim.organisms.mem_danger_val[idx]);
-                float e_frac = sim.organisms.energy[idx] / std::max(sim.organisms.max_energy[idx], 1.0f);
+                            sim.organisms.mem_food_x[idx], sim.organisms.mem_food_y[idx],
+                            sim.organisms.mem_food_val[idx], sim.organisms.mem_danger_x[idx],
+                            sim.organisms.mem_danger_y[idx], sim.organisms.mem_danger_val[idx]);
+                float e_frac =
+                    sim.organisms.energy[idx] / std::max(sim.organisms.max_energy[idx], 1.0f);
                 ImGui::ProgressBar(e_frac, ImVec2(-1, 0), "Energy");
                 ImGui::ProgressBar(sim.organisms.health[idx], ImVec2(-1, 0), "Health");
 
@@ -1808,7 +1967,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 if (dead_e) {
                     ImGui::TextColored(ImVec4(0.96f, 0.35f, 0.42f, 1.0f),
                                        "[DECEASED] Org #%llu (Species #%u, Gen %u)",
-                                       (unsigned long long)dead_e->id, dead_e->species_id, dead_e->generation);
+                                       (unsigned long long)dead_e->id, dead_e->species_id,
+                                       dead_e->generation);
                     uint64_t lived_ticks = (dead_e->death_tick >= dead_e->birth_tick)
                                                ? (dead_e->death_tick - dead_e->birth_tick)
                                                : 0ULL;
@@ -1838,29 +1998,29 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::SetNextWindowSize(ImVec2((float)fb_w - 24.0f, 212.0f), ImGuiCond_FirstUseEver);
         ImGui::Begin("Scientific Figures & Biosphere Analytics");
         ImGui::Text(
-            "Tick: %llu | Pop: %u (H:%u P:%u S:%u Sym:%u Par:%u Inf:%u) | Sp: %u | O2:%.1f%% CO2:%.2f%% | Light:%.0f%% | Epoch#%u Sea:%.2f Volc:%.0f%% | Sim:%.1fms FPS:%.1f",
-            (unsigned long long)sim.stats.tick,
-            sim.stats.population, sim.stats.herbivore_count, sim.stats.predator_count,
-            sim.stats.scavenger_count, sim.stats.symbiont_count, sim.stats.parasite_count,
-            sim.stats.infected_count, sim.stats.active_species,
-            sim.stats.oxygen * 100.0f, sim.stats.co2 * 100.0f,
-            sim.stats.current_light * 100.0f,
+            "Tick: %llu | Pop: %u (H:%u P:%u S:%u Sym:%u Par:%u Inf:%u) | Sp: %u | O2:%.1f%% "
+            "CO2:%.2f%% | Light:%.0f%% | Epoch#%u Sea:%.2f Volc:%.0f%% | Sim:%.1fms FPS:%.1f",
+            (unsigned long long)sim.stats.tick, sim.stats.population, sim.stats.herbivore_count,
+            sim.stats.predator_count, sim.stats.scavenger_count, sim.stats.symbiont_count,
+            sim.stats.parasite_count, sim.stats.infected_count, sim.stats.active_species,
+            sim.stats.oxygen * 100.0f, sim.stats.co2 * 100.0f, sim.stats.current_light * 100.0f,
             sim.stats.epoch_index, sim.stats.sea_level, sim.stats.volcanic_activity * 100.0f,
-            last_sim_ms, ImGui::GetIO().Framerate
-        );
+            last_sim_ms, ImGui::GetIO().Framerate);
 
         if (ImGui::BeginTabBar("FiguresTabBar")) {
             if (ImGui::BeginTabItem("1. Trophic Dynamics")) {
                 ImVec2 sz = ImGui::GetContentRegionAvail();
                 ImVec2 p0 = ImGui::GetCursorScreenPos();
                 ImDrawList* dl = ImGui::GetWindowDrawList();
-                dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220), 3.0f);
+                dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220),
+                                  3.0f);
                 ImGui::InvisibleButton("trophic_plot", sz);
 
                 if (hist_herb.size() >= 2) {
                     float max_y = 20.0f;
                     for (size_t i = 0; i < hist_herb.size(); ++i) {
-                        max_y = std::max({max_y, hist_herb[i], hist_pred[i], hist_scav[i], hist_inf[i]});
+                        max_y = std::max(
+                            {max_y, hist_herb[i], hist_pred[i], hist_scav[i], hist_inf[i]});
                     }
                     auto plot_line = [&](const std::vector<float>& v, ImU32 col) {
                         for (size_t i = 1; i < v.size(); ++i) {
@@ -1878,7 +2038,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 }
                 dl->AddText(ImVec2(p0.x + 8, p0.y + 4), IM_COL32(55, 225, 195, 240), "Herbivores");
                 dl->AddText(ImVec2(p0.x + 92, p0.y + 4), IM_COL32(245, 72, 105, 240), "Predators");
-                dl->AddText(ImVec2(p0.x + 170, p0.y + 4), IM_COL32(238, 165, 58, 240), "Scavengers");
+                dl->AddText(ImVec2(p0.x + 170, p0.y + 4), IM_COL32(238, 165, 58, 240),
+                            "Scavengers");
                 dl->AddText(ImVec2(p0.x + 258, p0.y + 4), IM_COL32(190, 250, 60, 240), "Infected");
                 ImGui::EndTabItem();
             }
@@ -1887,15 +2048,18 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 ImVec2 sz = ImGui::GetContentRegionAvail();
                 ImVec2 p0 = ImGui::GetCursorScreenPos();
                 ImDrawList* dl = ImGui::GetWindowDrawList();
-                dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220), 3.0f);
+                dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220),
+                                  3.0f);
                 ImGui::InvisibleButton("muller_plot", sz);
 
                 if (hist_muller.size() >= 2) {
                     float max_tot = 10.0f;
                     for (const auto& s : hist_muller) {
                         float tot = 0.0f;
-                        for (float v : s) tot += v;
-                        if (tot > max_tot) max_tot = tot;
+                        for (float v : s)
+                            tot += v;
+                        if (tot > max_tot)
+                            max_tot = tot;
                     }
                     for (size_t i = 1; i < hist_muller.size(); ++i) {
                         float x0 = p0.x + sz.x * ((float)(i - 1) / (float)(hist_muller.size() - 1));
@@ -1904,16 +2068,15 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                         for (int k = 0; k < 8; ++k) {
                             float v0 = hist_muller[i - 1][k];
                             float v1 = hist_muller[i][k];
-                            if (v0 <= 0.0f && v1 <= 0.0f) continue;
+                            if (v0 <= 0.0f && v1 <= 0.0f)
+                                continue;
                             float y0_b = p0.y + sz.y - (acc0 / max_tot) * (sz.y - 6.0f);
                             float y0_t = p0.y + sz.y - ((acc0 + v0) / max_tot) * (sz.y - 6.0f);
                             float y1_b = p0.y + sz.y - (acc1 / max_tot) * (sz.y - 6.0f);
                             float y1_t = p0.y + sz.y - ((acc1 + v1) / max_tot) * (sz.y - 6.0f);
-                            dl->AddQuadFilled(
-                                ImVec2(x0, y0_b), ImVec2(x1, y1_b),
-                                ImVec2(x1, y1_t), ImVec2(x0, y0_t),
-                                species_imgui_col(muller_species[k], 0.85f)
-                            );
+                            dl->AddQuadFilled(ImVec2(x0, y0_b), ImVec2(x1, y1_b), ImVec2(x1, y1_t),
+                                              ImVec2(x0, y0_t),
+                                              species_imgui_col(muller_species[k], 0.85f));
                             acc0 += v0;
                             acc1 += v1;
                         }
@@ -1926,7 +2089,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 ImVec2 sz = ImGui::GetContentRegionAvail();
                 ImVec2 p0 = ImGui::GetCursorScreenPos();
                 ImDrawList* dl = ImGui::GetWindowDrawList();
-                dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220), 3.0f);
+                dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220),
+                                  3.0f);
                 ImGui::InvisibleButton("phase_plot", sz);
 
                 if (hist_phase_h.size() >= 2) {
@@ -1948,16 +2112,16 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                     float ph = std::max(sz.y - pad_y * 2.0f, 20.0f);
 
                     auto to_px = [&](float h, float p) -> ImVec2 {
-                        return ImVec2(
-                            p0.x + pad_x + (h / max_h) * pw,
-                            p0.y + sz.y - pad_y - (p / max_p) * ph
-                        );
+                        return ImVec2(p0.x + pad_x + (h / max_h) * pw,
+                                      p0.y + sz.y - pad_y - (p / max_p) * ph);
                     };
 
                     /* Equilibrium crosshair */
                     ImVec2 eq_pt = to_px(eq_h, eq_p);
-                    dl->AddLine(ImVec2(eq_pt.x, p0.y + pad_y), ImVec2(eq_pt.x, p0.y + sz.y - pad_y), IM_COL32(90, 120, 150, 90), 1.0f);
-                    dl->AddLine(ImVec2(p0.x + pad_x, eq_pt.y), ImVec2(p0.x + sz.x - pad_x, eq_pt.y), IM_COL32(90, 120, 150, 90), 1.0f);
+                    dl->AddLine(ImVec2(eq_pt.x, p0.y + pad_y), ImVec2(eq_pt.x, p0.y + sz.y - pad_y),
+                                IM_COL32(90, 120, 150, 90), 1.0f);
+                    dl->AddLine(ImVec2(p0.x + pad_x, eq_pt.y), ImVec2(p0.x + sz.x - pad_x, eq_pt.y),
+                                IM_COL32(90, 120, 150, 90), 1.0f);
                     dl->AddCircle(eq_pt, 4.0f, IM_COL32(160, 200, 230, 150), 12, 1.2f);
 
                     for (size_t i = 1; i < hist_phase_h.size(); ++i) {
@@ -1974,9 +2138,12 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                             float dx = b.x - a.x, dy = b.y - a.y;
                             float len = std::sqrt(dx * dx + dy * dy);
                             if (len > 1.5f) {
-                                dx /= len; dy /= len;
-                                ImVec2 p_l(b.x - dx * 6.0f - dy * 3.5f, b.y - dy * 6.0f + dx * 3.5f);
-                                ImVec2 p_r(b.x - dx * 6.0f + dy * 3.5f, b.y - dy * 6.0f - dx * 3.5f);
+                                dx /= len;
+                                dy /= len;
+                                ImVec2 p_l(b.x - dx * 6.0f - dy * 3.5f,
+                                           b.y - dy * 6.0f + dx * 3.5f);
+                                ImVec2 p_r(b.x - dx * 6.0f + dy * 3.5f,
+                                           b.y - dy * 6.0f - dx * 3.5f);
                                 dl->AddTriangleFilled(b, p_l, p_r, IM_COL32(r, g, bl, al));
                             }
                         }
@@ -1987,11 +2154,15 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                     dl->AddCircle(head, 8.0f, IM_COL32(255, 220, 230, 200), 16, 1.4f);
 
                     char pbuf[128];
-                    std::snprintf(pbuf, sizeof(pbuf), "X: Herbivores (%.0f) | Y: Predators (%.0f) | Eq: (H*=%.0f, P*=%.0f) | %zu pts",
-                                  hist_phase_h.back(), hist_phase_p.back(), eq_h, eq_p, hist_phase_h.size());
+                    std::snprintf(pbuf, sizeof(pbuf),
+                                  "X: Herbivores (%.0f) | Y: Predators (%.0f) | Eq: (H*=%.0f, "
+                                  "P*=%.0f) | %zu pts",
+                                  hist_phase_h.back(), hist_phase_p.back(), eq_h, eq_p,
+                                  hist_phase_h.size());
                     dl->AddText(ImVec2(p0.x + 8, p0.y + 4), IM_COL32(195, 215, 235, 230), pbuf);
                 } else {
-                    dl->AddText(ImVec2(p0.x + 8, p0.y + 4), IM_COL32(180, 200, 220, 220), "X: Herbivores | Y: Predators (collecting orbit...)");
+                    dl->AddText(ImVec2(p0.x + 8, p0.y + 4), IM_COL32(180, 200, 220, 220),
+                                "X: Herbivores | Y: Predators (collecting orbit...)");
                 }
                 ImGui::EndTabItem();
             }
@@ -2004,14 +2175,17 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 ImVec2 center(p0.x + radar_w * 0.5f, p0.y + sz.y * 0.5f);
                 float rad = std::min(radar_w, sz.y) * 0.36f;
 
-                const eid_gene_id_t axes[6] = {
-                    EID_GENE_MAX_SPEED, EID_GENE_BODY_SIZE, EID_GENE_ARMOR,
-                    EID_GENE_CAMOUFLAGE, EID_GENE_METABOLIC_EFFICIENCY, EID_GENE_FOOD_PREFERENCE
-                };
+                const eid_gene_id_t axes[6] = {EID_GENE_MAX_SPEED,
+                                               EID_GENE_BODY_SIZE,
+                                               EID_GENE_ARMOR,
+                                               EID_GENE_CAMOUFLAGE,
+                                               EID_GENE_METABOLIC_EFFICIENCY,
+                                               EID_GENE_FOOD_PREFERENCE};
                 const char* ax_lbl[6] = {"Speed", "Size", "Armor", "Camo", "Eff", "Carn"};
 
                 for (int ring = 1; ring <= 3; ++ring) {
-                    dl->AddCircle(center, rad * ((float)ring / 3.0f), IM_COL32(40, 56, 72, 160), 6, 1.0f);
+                    dl->AddCircle(center, rad * ((float)ring / 3.0f), IM_COL32(40, 56, 72, 160), 6,
+                                  1.0f);
                 }
 
                 ImVec2 pop_pts[6], sel_pts[6];
@@ -2019,26 +2193,32 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 for (int k = 0; k < 6; ++k) {
                     float ang = -1.570796f + (float)k * (6.2831853f / 6.0f);
                     float cs = std::cos(ang), sn = std::sin(ang);
-                    dl->AddLine(center, ImVec2(center.x + cs * rad, center.y + sn * rad), IM_COL32(55, 75, 95, 180));
-                    dl->AddText(ImVec2(center.x + cs * (rad + 14.0f) - 12.0f, center.y + sn * (rad + 14.0f) - 6.0f),
+                    dl->AddLine(center, ImVec2(center.x + cs * rad, center.y + sn * rad),
+                                IM_COL32(55, 75, 95, 180));
+                    dl->AddText(ImVec2(center.x + cs * (rad + 14.0f) - 12.0f,
+                                       center.y + sn * (rad + 14.0f) - 6.0f),
                                 IM_COL32(180, 200, 220, 220), ax_lbl[k]);
 
-                    float pm = eid_genome_normalize_gene(axes[k], sim.analytics.trait_mean[axes[k]]);
+                    float pm =
+                        eid_genome_normalize_gene(axes[k], sim.analytics.trait_mean[axes[k]]);
                     pop_pts[k] = ImVec2(center.x + cs * rad * pm, center.y + sn * rad * pm);
                     if (has_sel) {
-                        float sv = eid_genome_normalize_gene(axes[k], sim.organisms.genomes[selected.index].genes[axes[k]]);
+                        float sv = eid_genome_normalize_gene(
+                            axes[k], sim.organisms.genomes[selected.index].genes[axes[k]]);
                         sel_pts[k] = ImVec2(center.x + cs * rad * sv, center.y + sn * rad * sv);
                     }
                 }
                 dl->AddPolyline(pop_pts, 6, IM_COL32(140, 170, 255, 220), ImDrawFlags_Closed, 1.8f);
                 if (has_sel) {
-                    dl->AddPolyline(sel_pts, 6, IM_COL32(55, 235, 205, 255), ImDrawFlags_Closed, 2.2f);
+                    dl->AddPolyline(sel_pts, 6, IM_COL32(55, 235, 205, 255), ImDrawFlags_Closed,
+                                    2.2f);
                 }
 
                 ImGui::SetCursorScreenPos(ImVec2(p0.x + radar_w + 16.0f, p0.y));
                 if (!hist_entropy.empty()) {
                     ImGui::PlotLines("##ent", hist_entropy.data(), (int)hist_entropy.size(), 0,
-                                     "Shannon Species Entropy H", 0.0f, 3.5f, ImVec2(sz.x - radar_w - 24.0f, sz.y - 6.0f));
+                                     "Shannon Species Entropy H", 0.0f, 3.5f,
+                                     ImVec2(sz.x - radar_w - 24.0f, sz.y - 6.0f));
                 }
                 ImGui::EndTabItem();
             }
@@ -2047,7 +2227,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 ImVec2 sz = ImGui::GetContentRegionAvail();
                 ImVec2 p0 = ImGui::GetCursorScreenPos();
                 ImDrawList* dl = ImGui::GetWindowDrawList();
-                dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220), 3.0f);
+                dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220),
+                                  3.0f);
                 ImGui::InvisibleButton("foodweb_canvas", sz);
 
                 /* Collect up to 16 active species for circular food-web layout */
@@ -2055,7 +2236,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 uint32_t act_cnt = 0U;
                 ImVec2 act_pos[16];
                 for (uint32_t i = 0; i < sim.species.count && act_cnt < 16U; ++i) {
-                    if (!sim.species.records[i].extinct && sim.species.records[i].member_count > 0U) {
+                    if (!sim.species.records[i].extinct &&
+                        sim.species.records[i].member_count > 0U) {
                         act_ids[act_cnt++] = sim.species.records[i].species_id;
                     }
                 }
@@ -2064,12 +2246,14 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 float ring_r = std::min(sz.x * 0.32f, sz.y * 0.38f);
                 for (uint32_t k = 0; k < act_cnt; ++k) {
                     float ang = -1.570796f + (float)k * (6.2831853f / (float)act_cnt);
-                    act_pos[k] = ImVec2(center.x + std::cos(ang) * ring_r, center.y + std::sin(ang) * ring_r);
+                    act_pos[k] = ImVec2(center.x + std::cos(ang) * ring_r,
+                                        center.y + std::sin(ang) * ring_r);
                 }
 
                 auto find_node = [&](uint32_t sid) -> int {
                     for (uint32_t k = 0; k < act_cnt; ++k) {
-                        if (act_ids[k] == sid) return (int)k;
+                        if (act_ids[k] == sid)
+                            return (int)k;
                     }
                     return -1;
                 };
@@ -2078,33 +2262,41 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                     const eid_rel_edge_t& ed = sim.food_web.edges[e];
                     int s_idx = find_node(ed.src_species);
                     int d_idx = find_node(ed.dst_species);
-                    if (s_idx < 0 || d_idx < 0) continue;
+                    if (s_idx < 0 || d_idx < 0)
+                        continue;
                     ImU32 ecol = IM_COL32(245, 70, 95, 200);
-                    if (ed.type == EID_REL_SYMBIOSIS) ecol = IM_COL32(55, 235, 175, 200);
-                    else if (ed.type == EID_REL_PARASITISM) ecol = IM_COL32(190, 95, 255, 200);
+                    if (ed.type == EID_REL_SYMBIOSIS)
+                        ecol = IM_COL32(55, 235, 175, 200);
+                    else if (ed.type == EID_REL_PARASITISM)
+                        ecol = IM_COL32(190, 95, 255, 200);
                     float w = std::clamp(1.2f + std::sqrt(ed.strength) * 0.5f, 1.2f, 4.5f);
                     dl->AddLine(act_pos[s_idx], act_pos[d_idx], ecol, w);
                 }
 
                 for (uint32_t k = 0; k < act_cnt; ++k) {
                     const eid_species_record_t& rec = sim.species.records[act_ids[k] - 1U];
-                    float nr = std::clamp(5.0f + std::sqrt((float)rec.member_count) * 0.55f, 5.0f, 14.0f);
+                    float nr =
+                        std::clamp(5.0f + std::sqrt((float)rec.member_count) * 0.55f, 5.0f, 14.0f);
                     dl->AddCircleFilled(act_pos[k], nr, species_imgui_col(rec.species_id, 0.95f));
                     dl->AddCircle(act_pos[k], nr + 1.5f, IM_COL32(220, 240, 255, 160), 16, 1.0f);
                     char lbl[24];
                     std::snprintf(lbl, sizeof(lbl), "#%u (%u)", rec.species_id, rec.member_count);
-                    dl->AddText(ImVec2(act_pos[k].x + nr + 3.0f, act_pos[k].y - 6.0f), IM_COL32(210, 225, 240, 230), lbl);
+                    dl->AddText(ImVec2(act_pos[k].x + nr + 3.0f, act_pos[k].y - 6.0f),
+                                IM_COL32(210, 225, 240, 230), lbl);
                 }
 
                 float lx = p0.x + sz.x * 0.72f;
-                dl->AddText(ImVec2(lx, p0.y + 8), IM_COL32(245, 70, 95, 240), "Crimson: Predation (Pred -> Prey)");
-                dl->AddText(ImVec2(lx, p0.y + 26), IM_COL32(55, 235, 175, 240), "Emerald: Symbiosis (Cleaner <-> Host)");
-                dl->AddText(ImVec2(lx, p0.y + 44), IM_COL32(190, 95, 255, 240), "Violet: Parasitism (Parasite -> Host)");
+                dl->AddText(ImVec2(lx, p0.y + 8), IM_COL32(245, 70, 95, 240),
+                            "Crimson: Predation (Pred -> Prey)");
+                dl->AddText(ImVec2(lx, p0.y + 26), IM_COL32(55, 235, 175, 240),
+                            "Emerald: Symbiosis (Cleaner <-> Host)");
+                dl->AddText(ImVec2(lx, p0.y + 44), IM_COL32(190, 95, 255, 240),
+                            "Violet: Parasitism (Parasite -> Host)");
                 char sbuf[96];
-                std::snprintf(sbuf, sizeof(sbuf), "Active Edges: %u | Sym Events: %llu | Par Events: %llu",
-                              sim.food_web.edge_count,
-                              (unsigned long long)sim.stats.symbiosis_events,
-                              (unsigned long long)sim.stats.parasitism_events);
+                std::snprintf(
+                    sbuf, sizeof(sbuf), "Active Edges: %u | Sym Events: %llu | Par Events: %llu",
+                    sim.food_web.edge_count, (unsigned long long)sim.stats.symbiosis_events,
+                    (unsigned long long)sim.stats.parasitism_events);
                 dl->AddText(ImVec2(lx, p0.y + 68), IM_COL32(180, 200, 220, 220), sbuf);
                 ImGui::EndTabItem();
             }
@@ -2118,9 +2310,11 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         glfwSwapBuffers(window);
     }
 
-    if (db_store) eid_sqlite_store_close(db_store);
+    if (db_store)
+        eid_sqlite_store_close(db_store);
     for (uint32_t s = 0U; s < kInstSlots; ++s) {
-        if (slot_fences[s] != nullptr) glDeleteSync(slot_fences[s]);
+        if (slot_fences[s] != nullptr)
+            glDeleteSync(slot_fences[s]);
     }
     if (persistent_vbo) {
         glBindBuffer(GL_ARRAY_BUFFER, inst_vbo);
@@ -2160,8 +2354,11 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
 
 #include <cstdio>
 
-extern "C" int eid_gui_run(const eid_sim_config_t* /*initial_config*/, const char* /*sqlite_path*/) {
-    std::fprintf(stderr, "Eidolon was built without GUI support (use --headless, run, sweep, or benchmark).\n");
+extern "C" int eid_gui_run(const eid_sim_config_t* /*initial_config*/,
+                           const char* /*sqlite_path*/) {
+    std::fprintf(
+        stderr,
+        "Eidolon was built without GUI support (use --headless, run, sweep, or benchmark).\n");
     return 1;
 }
 

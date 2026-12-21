@@ -6,22 +6,27 @@
 
 #include "eidolon/core/hash.h"
 
-#define EID_ALLOC_ARRAY(store_ptr, field, type, cap)            \
-    do {                                                        \
-        (store_ptr)->field = (type*)calloc((cap), sizeof(type));\
-        if (!(store_ptr)->field) {                              \
-            eid_organism_store_destroy(store_ptr);              \
-            return EID_ERR_OUT_OF_MEMORY;                       \
-        }                                                       \
+#define EID_ALLOC_ARRAY(store_ptr, field, type, cap)                                               \
+    do {                                                                                           \
+        (store_ptr)->field = (type*)calloc((cap), sizeof(type));                                   \
+        if (!(store_ptr)->field) {                                                                 \
+            eid_organism_store_destroy(store_ptr);                                                 \
+            return EID_ERR_OUT_OF_MEMORY;                                                          \
+        }                                                                                          \
     } while (0)
 
 const char* eid_life_stage_str(uint8_t stage) {
     switch (stage) {
-        case EID_STAGE_EMBRYO: return "Embryo";
-        case EID_STAGE_JUVENILE: return "Juvenile";
-        case EID_STAGE_ADULT: return "Adult";
-        case EID_STAGE_ELDER: return "Elder";
-        default: return "Unknown";
+    case EID_STAGE_EMBRYO:
+        return "Embryo";
+    case EID_STAGE_JUVENILE:
+        return "Juvenile";
+    case EID_STAGE_ADULT:
+        return "Adult";
+    case EID_STAGE_ELDER:
+        return "Elder";
+    default:
+        return "Unknown";
     }
 }
 
@@ -32,7 +37,8 @@ eid_status_t eid_organism_store_init(eid_organism_store_t* store, uint32_t capac
     memset(store, 0, sizeof(*store));
 
     eid_status_t st = eid_entity_pool_init(&store->pool, capacity);
-    if (st != EID_OK) return st;
+    if (st != EID_OK)
+        return st;
     store->capacity = capacity;
     store->next_id = 1ULL;
 
@@ -89,7 +95,7 @@ eid_status_t eid_organism_store_init(eid_organism_store_t* store, uint32_t capac
     EID_ALLOC_ARRAY(store, genomes, eid_genome_t, capacity);
     EID_ALLOC_ARRAY(store, diploids, eid_diploid_genome_t, capacity);
     EID_ALLOC_ARRAY(store, brains, eid_neural_net_t, capacity);
-    store->nn_hidden = (float (*)[EID_NN_HIDDEN])calloc(capacity, sizeof(*store->nn_hidden));
+    store->nn_hidden = (float(*)[EID_NN_HIDDEN])calloc(capacity, sizeof(*store->nn_hidden));
     if (!store->nn_hidden) {
         eid_organism_store_destroy(store);
         return EID_ERR_OUT_OF_MEMORY;
@@ -99,7 +105,8 @@ eid_status_t eid_organism_store_init(eid_organism_store_t* store, uint32_t capac
 }
 
 void eid_organism_store_destroy(eid_organism_store_t* store) {
-    if (!store) return;
+    if (!store)
+        return;
     eid_entity_pool_destroy(&store->pool);
     free(store->id);
     free(store->parent_id);
@@ -159,7 +166,8 @@ void eid_organism_store_destroy(eid_organism_store_t* store) {
 }
 
 void eid_organism_store_reset(eid_organism_store_t* store) {
-    if (!store) return;
+    if (!store)
+        return;
     eid_entity_pool_reset(&store->pool);
     store->high_water = 0U;
     store->next_id = 1ULL;
@@ -168,8 +176,10 @@ void eid_organism_store_reset(eid_organism_store_t* store) {
 void eid_organism_refresh_physiology(eid_organism_store_t* store, uint32_t i) {
     const eid_genome_t* g = &store->genomes[i];
     float stage = store->growth_stage[i];
-    if (stage < 0.35f) stage = 0.35f;
-    if (stage > 1.0f) stage = 1.0f;
+    if (stage < 0.35f)
+        stage = 0.35f;
+    if (stage > 1.0f)
+        stage = 1.0f;
 
     float adult_size = g->genes[EID_GENE_BODY_SIZE];
     float size = adult_size * stage;
@@ -193,7 +203,8 @@ eid_handle_t eid_organism_spawn(eid_organism_store_t* store, const eid_spawn_par
         return eid_handle_invalid();
     }
     eid_handle_t h = eid_entity_pool_alloc(&store->pool);
-    if (h.index == EIDOLON_INVALID_INDEX) return h;
+    if (h.index == EIDOLON_INVALID_INDEX)
+        return h;
 
     uint32_t i = h.index;
     if (i + 1U > store->high_water) {
@@ -248,7 +259,8 @@ eid_handle_t eid_organism_spawn(eid_organism_store_t* store, const eid_spawn_par
     store->lifetime_food[i] = 0.0f;
     store->offspring_count[i] = 0U;
     store->behaviour[i] = (uint8_t)EID_BEHAV_WANDER;
-    store->life_stage[i] = (uint8_t)((params->generation > 0U) ? EID_STAGE_EMBRYO : EID_STAGE_ADULT);
+    store->life_stage[i] =
+        (uint8_t)((params->generation > 0U) ? EID_STAGE_EMBRYO : EID_STAGE_ADULT);
     store->sleep_state[i] = 0U;
 
     store->infected[i] = 0U;
@@ -273,19 +285,22 @@ eid_handle_t eid_organism_spawn(eid_organism_store_t* store, const eid_spawn_par
 }
 
 bool eid_organism_kill(eid_organism_store_t* store, eid_handle_t handle) {
-    if (!store) return false;
+    if (!store)
+        return false;
     return eid_entity_pool_free(&store->pool, handle);
 }
 
 bool eid_organism_is_alive_index(const eid_organism_store_t* store, uint32_t index) {
-    if (!store || index >= store->capacity) return false;
+    if (!store || index >= store->capacity)
+        return false;
     return store->pool.alive[index] != 0U;
 }
 
 uint64_t eid_organism_store_hash(const eid_organism_store_t* store, uint64_t hash) {
     hash = eid_hash_u32(hash, store->pool.alive_count);
     for (uint32_t i = 0; i < store->high_water; ++i) {
-        if (!store->pool.alive[i]) continue;
+        if (!store->pool.alive[i])
+            continue;
         hash = eid_hash_u64(hash, store->id[i]);
         hash = eid_hash_u32(hash, store->generation[i]);
         hash = eid_hash_f32(hash, store->pos_x[i]);

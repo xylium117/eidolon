@@ -1,6 +1,6 @@
-#include <stdio.h>
 #include "eidolon/persistence/checkpoint.h"
 #include "test_common.h"
+#include <stdio.h>
 
 int main(void) {
     const char* ckpt_path = "test_world_ckpt.eid";

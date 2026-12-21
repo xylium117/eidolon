@@ -7,19 +7,15 @@
 static int32_t wrap_idx(int32_t v, uint32_t period) {
     int32_t p = (int32_t)period;
     int32_t r = v % p;
-    if (r < 0) r += p;
+    if (r < 0)
+        r += p;
     return r;
 }
 
-eid_status_t eid_spatial_grid_init(
-    eid_spatial_grid_t* grid,
-    float world_w,
-    float world_h,
-    uint32_t cols,
-    uint32_t rows,
-    uint32_t organism_capacity
-) {
-    if (!grid || world_w <= 0.0f || world_h <= 0.0f || cols == 0U || rows == 0U || organism_capacity == 0U) {
+eid_status_t eid_spatial_grid_init(eid_spatial_grid_t* grid, float world_w, float world_h,
+                                   uint32_t cols, uint32_t rows, uint32_t organism_capacity) {
+    if (!grid || world_w <= 0.0f || world_h <= 0.0f || cols == 0U || rows == 0U ||
+        organism_capacity == 0U) {
         return EID_ERR_INVALID_ARG;
     }
     memset(grid, 0, sizeof(*grid));
@@ -48,17 +44,16 @@ eid_status_t eid_spatial_grid_init(
 }
 
 void eid_spatial_grid_destroy(eid_spatial_grid_t* grid) {
-    if (!grid) return;
+    if (!grid)
+        return;
     free(grid->cell_head);
     free(grid->next);
     memset(grid, 0, sizeof(*grid));
 }
 
-void eid_spatial_grid_rebuild(
-    eid_spatial_grid_t* grid,
-    const eid_organism_store_t* store
-) {
-    if (!grid || !store) return;
+void eid_spatial_grid_rebuild(eid_spatial_grid_t* grid, const eid_organism_store_t* store) {
+    if (!grid || !store)
+        return;
     for (uint32_t i = 0; i < grid->cell_count; ++i) {
         grid->cell_head[i] = EIDOLON_INVALID_INDEX;
     }
@@ -69,7 +64,8 @@ void eid_spatial_grid_rebuild(
     }
 
     for (uint32_t i = 0; i < limit; ++i) {
-        if (!store->pool.alive[i]) continue;
+        if (!store->pool.alive[i])
+            continue;
         int32_t cx = (int32_t)floorf(store->pos_x[i] / grid->cell_w);
         int32_t cy = (int32_t)floorf(store->pos_y[i] / grid->cell_h);
         uint32_t wx = (uint32_t)wrap_idx(cx, grid->cols);
@@ -80,17 +76,10 @@ void eid_spatial_grid_rebuild(
     }
 }
 
-uint32_t eid_spatial_grid_query_radius(
-    const eid_spatial_grid_t* grid,
-    const eid_world_t* world,
-    const eid_organism_store_t* store,
-    float x,
-    float y,
-    float radius,
-    uint32_t exclude_index,
-    uint32_t* out_indices,
-    uint32_t max_results
-) {
+uint32_t eid_spatial_grid_query_radius(const eid_spatial_grid_t* grid, const eid_world_t* world,
+                                       const eid_organism_store_t* store, float x, float y,
+                                       float radius, uint32_t exclude_index, uint32_t* out_indices,
+                                       uint32_t max_results) {
     if (!grid || !world || !store || !out_indices || max_results == 0U || radius <= 0.0f) {
         return 0U;
     }
@@ -116,19 +105,18 @@ uint32_t eid_spatial_grid_query_radius(
     eid_vec2_t q = eid_vec2_make(x, y);
 
     for (int32_t cy = min_cy; cy <= max_cy && found < max_results; ++cy) {
-        if (!toroidal && (cy < 0 || (uint32_t)cy >= grid->rows)) continue;
+        if (!toroidal && (cy < 0 || (uint32_t)cy >= grid->rows))
+            continue;
         uint32_t wy = (uint32_t)wrap_idx(cy, grid->rows);
         for (int32_t cx = min_cx; cx <= max_cx && found < max_results; ++cx) {
-            if (!toroidal && (cx < 0 || (uint32_t)cx >= grid->cols)) continue;
+            if (!toroidal && (cx < 0 || (uint32_t)cx >= grid->cols))
+                continue;
             uint32_t wx = (uint32_t)wrap_idx(cx, grid->cols);
             uint32_t idx = grid->cell_head[wy * grid->cols + wx];
             while (idx != EIDOLON_INVALID_INDEX && found < max_results) {
                 if (idx != exclude_index && store->pool.alive[idx]) {
                     eid_vec2_t d = eid_world_delta(
-                        world,
-                        q,
-                        eid_vec2_make(store->pos_x[idx], store->pos_y[idx])
-                    );
+                        world, q, eid_vec2_make(store->pos_x[idx], store->pos_y[idx]));
                     if (d.x * d.x + d.y * d.y <= r2) {
                         out_indices[found++] = idx;
                     }

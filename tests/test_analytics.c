@@ -15,7 +15,8 @@ int main(void) {
         b.genes[i] = s->max_val;
     }
     eid_genome_crossover(&a, &b, &child, EID_CROSSOVER_WEIGHTED, 0.25f, NULL);
-    TEST_ASSERT_NEAR(eid_genome_normalize_gene(EID_GENE_MAX_SPEED, child.genes[EID_GENE_MAX_SPEED]), 0.75f, 1e-4f);
+    TEST_ASSERT_NEAR(eid_genome_normalize_gene(EID_GENE_MAX_SPEED, child.genes[EID_GENE_MAX_SPEED]),
+                     0.75f, 1e-4f);
 
     /* 2. Emergent speciation & Shannon entropy */
     eid_species_registry_t reg;

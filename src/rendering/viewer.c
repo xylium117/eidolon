@@ -3,22 +3,21 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <glad/glad.h>
 #include <GLFW/glfw3.h>
+#include <glad/glad.h>
 
 #include "eidolon/core/simulation.h"
 #include "eidolon/rendering/render_state.h"
 
-static const char* FIELD_VERT_SRC =
-    "#version 330 core\n"
-    "layout(location = 0) in vec2 a_pos;\n"
-    "out vec2 v_world;\n"
-    "uniform vec2 u_cam_center;\n"
-    "uniform vec2 u_view_half_world;\n"
-    "void main() {\n"
-    "    v_world = u_cam_center + a_pos * u_view_half_world;\n"
-    "    gl_Position = vec4(a_pos, 0.0, 1.0);\n"
-    "}\n";
+static const char* FIELD_VERT_SRC = "#version 330 core\n"
+                                    "layout(location = 0) in vec2 a_pos;\n"
+                                    "out vec2 v_world;\n"
+                                    "uniform vec2 u_cam_center;\n"
+                                    "uniform vec2 u_view_half_world;\n"
+                                    "void main() {\n"
+                                    "    v_world = u_cam_center + a_pos * u_view_half_world;\n"
+                                    "    gl_Position = vec4(a_pos, 0.0, 1.0);\n"
+                                    "}\n";
 
 static const char* FIELD_FRAG_SRC =
     "#version 330 core\n"
@@ -111,7 +110,8 @@ static const char* ORG_FRAG_SRC =
     "    }\n"
     "    vec3 rim = mix(vec3(0.20, 0.90, 0.80), vec3(0.95, 0.32, 0.48), v_food_pref);\n"
     "    float edge = smoothstep(0.03, -0.02, d) - smoothstep(-0.08, -0.16, d);\n"
-    "    vec3 col = base * (0.55 + 0.45 * v_energy) * body + rim * edge * (0.4 + 0.6 * v_health) + base * glow * 0.4;\n"
+    "    vec3 col = base * (0.55 + 0.45 * v_energy) * body + rim * edge * (0.4 + 0.6 * v_health) + "
+    "base * glow * 0.4;\n"
     "    frag_col = vec4(col, clamp(body * 0.92 + glow * 0.55, 0.0, 1.0));\n"
     "}\n";
 
@@ -175,17 +175,14 @@ static void on_mouse_button(GLFWwindow* win, int button, int action, int mods) {
         eid_handle_t h = eid_pick_organism(&st->sim.organisms, wp.x, wp.y, 12.0f);
         if (eid_entity_pool_is_valid(&st->sim.organisms.pool, h)) {
             uint32_t idx = h.index;
-            printf(
-                "Picked org #%llu | gen=%u age=%.1f energy=%.1f size=%.2f speed=%.1f food_pref=%.2f offspring=%u\n",
-                (unsigned long long)st->sim.organisms.id[idx],
-                st->sim.organisms.generation[idx],
-                st->sim.organisms.age[idx],
-                st->sim.organisms.energy[idx],
-                st->sim.organisms.body_size[idx],
-                st->sim.organisms.genomes[idx].genes[EID_GENE_MAX_SPEED],
-                st->sim.organisms.genomes[idx].genes[EID_GENE_FOOD_PREFERENCE],
-                st->sim.organisms.offspring_count[idx]
-            );
+            printf("Picked org #%llu | gen=%u age=%.1f energy=%.1f size=%.2f speed=%.1f "
+                   "food_pref=%.2f offspring=%u\n",
+                   (unsigned long long)st->sim.organisms.id[idx], st->sim.organisms.generation[idx],
+                   st->sim.organisms.age[idx], st->sim.organisms.energy[idx],
+                   st->sim.organisms.body_size[idx],
+                   st->sim.organisms.genomes[idx].genes[EID_GENE_MAX_SPEED],
+                   st->sim.organisms.genomes[idx].genes[EID_GENE_FOOD_PREFERENCE],
+                   st->sim.organisms.offspring_count[idx]);
         }
     }
 }
@@ -204,7 +201,8 @@ static void on_cursor_pos(GLFWwindow* win, double mx, double my) {
 static void on_key(GLFWwindow* win, int key, int scancode, int action, int mods) {
     (void)scancode;
     (void)mods;
-    if (action != GLFW_PRESS) return;
+    if (action != GLFW_PRESS)
+        return;
     viewer_state_t* st = (viewer_state_t*)glfwGetWindowUserPointer(win);
     if (key == GLFW_KEY_ESCAPE) {
         glfwSetWindowShouldClose(win, GLFW_TRUE);
@@ -224,9 +222,11 @@ static void on_key(GLFWwindow* win, int key, int scancode, int action, int mods)
     } else if (key == GLFW_KEY_3) {
         st->vis_mode = EID_VIS_PREDATOR_PREY;
     } else if (key == GLFW_KEY_UP) {
-        if (st->ticks_per_frame < 16) st->ticks_per_frame *= 2;
+        if (st->ticks_per_frame < 16)
+            st->ticks_per_frame *= 2;
     } else if (key == GLFW_KEY_DOWN) {
-        if (st->ticks_per_frame > 1) st->ticks_per_frame /= 2;
+        if (st->ticks_per_frame > 1)
+            st->ticks_per_frame /= 2;
     }
 }
 
@@ -280,10 +280,8 @@ int main(void) {
     GLuint field_prog = link_program(FIELD_VERT_SRC, FIELD_FRAG_SRC);
     GLuint org_prog = link_program(ORG_VERT_SRC, ORG_FRAG_SRC);
 
-    float quad_verts[12] = {
-        -1.0f, -1.0f,  1.0f, -1.0f,  1.0f,  1.0f,
-        -1.0f, -1.0f,  1.0f,  1.0f, -1.0f,  1.0f
-    };
+    float quad_verts[12] = {-1.0f, -1.0f, 1.0f, -1.0f, 1.0f,  1.0f,
+                            -1.0f, -1.0f, 1.0f, 1.0f,  -1.0f, 1.0f};
 
     GLuint field_vao = 0, quad_vbo = 0;
     glGenVertexArrays(1, &field_vao);
@@ -303,33 +301,37 @@ int main(void) {
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
 
     glBindBuffer(GL_ARRAY_BUFFER, inst_vbo);
-    glBufferData(
-        GL_ARRAY_BUFFER,
-        (GLsizeiptr)(cfg.max_population * sizeof(eid_organism_instance_t)),
-        NULL,
-        GL_DYNAMIC_DRAW
-    );
+    glBufferData(GL_ARRAY_BUFFER,
+                 (GLsizeiptr)(cfg.max_population * sizeof(eid_organism_instance_t)), NULL,
+                 GL_DYNAMIC_DRAW);
     size_t stride = sizeof(eid_organism_instance_t);
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, (GLsizei)stride, (void*)offsetof(eid_organism_instance_t, pos_x));
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, (GLsizei)stride,
+                          (void*)offsetof(eid_organism_instance_t, pos_x));
     glVertexAttribDivisor(1, 1);
     glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, (GLsizei)stride, (void*)offsetof(eid_organism_instance_t, vel_x));
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, (GLsizei)stride,
+                          (void*)offsetof(eid_organism_instance_t, vel_x));
     glVertexAttribDivisor(2, 1);
     glEnableVertexAttribArray(3);
-    glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, (GLsizei)stride, (void*)offsetof(eid_organism_instance_t, radius));
+    glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, (GLsizei)stride,
+                          (void*)offsetof(eid_organism_instance_t, radius));
     glVertexAttribDivisor(3, 1);
     glEnableVertexAttribArray(4);
-    glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, (GLsizei)stride, (void*)offsetof(eid_organism_instance_t, energy_norm));
+    glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, (GLsizei)stride,
+                          (void*)offsetof(eid_organism_instance_t, energy_norm));
     glVertexAttribDivisor(4, 1);
     glEnableVertexAttribArray(5);
-    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, (GLsizei)stride, (void*)offsetof(eid_organism_instance_t, health));
+    glVertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, (GLsizei)stride,
+                          (void*)offsetof(eid_organism_instance_t, health));
     glVertexAttribDivisor(5, 1);
     glEnableVertexAttribArray(6);
-    glVertexAttribPointer(6, 1, GL_FLOAT, GL_FALSE, (GLsizei)stride, (void*)offsetof(eid_organism_instance_t, species_hue));
+    glVertexAttribPointer(6, 1, GL_FLOAT, GL_FALSE, (GLsizei)stride,
+                          (void*)offsetof(eid_organism_instance_t, species_hue));
     glVertexAttribDivisor(6, 1);
     glEnableVertexAttribArray(7);
-    glVertexAttribPointer(7, 1, GL_FLOAT, GL_FALSE, (GLsizei)stride, (void*)offsetof(eid_organism_instance_t, food_pref));
+    glVertexAttribPointer(7, 1, GL_FLOAT, GL_FALSE, (GLsizei)stride,
+                          (void*)offsetof(eid_organism_instance_t, food_pref));
     glVertexAttribDivisor(7, 1);
 
     uint32_t gw = st.sim.world.config.grid_width;
@@ -347,7 +349,8 @@ int main(void) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    printf("Eidolon Viewer controls: [Space] Pause  [S] Step  [R] Reset  [1/2/3] Vis Mode  [Up/Down] Speed  [Scroll] Zoom  [RightDrag] Pan  [LeftClick] Inspect\n");
+    printf("Eidolon Viewer controls: [Space] Pause  [S] Step  [R] Reset  [1/2/3] Vis Mode  "
+           "[Up/Down] Speed  [Scroll] Zoom  [RightDrag] Pan  [LeftClick] Inspect\n");
 
     char title[192];
     while (!glfwWindowShouldClose(win)) {
@@ -360,8 +363,10 @@ int main(void) {
 
         int fb_w = 1280, fb_h = 720;
         glfwGetFramebufferSize(win, &fb_w, &fb_h);
-        if (fb_w < 1) fb_w = 1;
-        if (fb_h < 1) fb_h = 1;
+        if (fb_w < 1)
+            fb_w = 1;
+        if (fb_h < 1)
+            fb_h = 1;
         st.cam.viewport_w = (float)fb_w;
         st.cam.viewport_h = (float)fb_h;
         glViewport(0, 0, fb_w, fb_h);
@@ -376,42 +381,44 @@ int main(void) {
         }
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, field_tex);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, norm_field);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT,
+                        norm_field);
 
         float half_w = 0.5f * st.cam.viewport_w / st.cam.zoom;
         float half_h = 0.5f * st.cam.viewport_h / st.cam.zoom;
 
         glUseProgram(field_prog);
-        glUniform2f(glGetUniformLocation(field_prog, "u_cam_center"), st.cam.center_x, st.cam.center_y);
+        glUniform2f(glGetUniformLocation(field_prog, "u_cam_center"), st.cam.center_x,
+                    st.cam.center_y);
         glUniform2f(glGetUniformLocation(field_prog, "u_view_half_world"), half_w, half_h);
-        glUniform2f(glGetUniformLocation(field_prog, "u_world_size"), st.sim.world.config.width, st.sim.world.config.height);
+        glUniform2f(glGetUniformLocation(field_prog, "u_world_size"), st.sim.world.config.width,
+                    st.sim.world.config.height);
         glUniform1i(glGetUniformLocation(field_prog, "u_nutrients"), 0);
         glBindVertexArray(field_vao);
         glDrawArrays(GL_TRIANGLES, 0, 6);
 
-        uint32_t count = eid_render_snapshot_build(&st.snap, &st.sim.organisms, st.sim.stats.tick, st.vis_mode);
+        uint32_t count =
+            eid_render_snapshot_build(&st.snap, &st.sim.organisms, st.sim.stats.tick, st.vis_mode);
         if (count > 0U) {
             glBindBuffer(GL_ARRAY_BUFFER, inst_vbo);
-            glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(count * sizeof(eid_organism_instance_t)), st.snap.instances);
+            glBufferSubData(GL_ARRAY_BUFFER, 0,
+                            (GLsizeiptr)(count * sizeof(eid_organism_instance_t)),
+                            st.snap.instances);
 
             glUseProgram(org_prog);
-            glUniform2f(glGetUniformLocation(org_prog, "u_cam_center"), st.cam.center_x, st.cam.center_y);
+            glUniform2f(glGetUniformLocation(org_prog, "u_cam_center"), st.cam.center_x,
+                        st.cam.center_y);
             glUniform2f(glGetUniformLocation(org_prog, "u_view_half_world"), half_w, half_h);
             glUniform1i(glGetUniformLocation(org_prog, "u_vis_mode"), (int)st.vis_mode);
             glBindVertexArray(org_vao);
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, (GLsizei)count);
         }
 
-        snprintf(
-            title, sizeof(title),
-            "Eidolon | tick=%llu  pop=%u  gen=%.2f  nutr=%.0f  speed=%dx  %s",
-            (unsigned long long)st.sim.stats.tick,
-            st.sim.stats.population,
-            st.sim.stats.mean_generation,
-            st.sim.stats.total_world_nutrients,
-            st.ticks_per_frame,
-            st.sim.paused ? "[PAUSED]" : ""
-        );
+        snprintf(title, sizeof(title),
+                 "Eidolon | tick=%llu  pop=%u  gen=%.2f  nutr=%.0f  speed=%dx  %s",
+                 (unsigned long long)st.sim.stats.tick, st.sim.stats.population,
+                 st.sim.stats.mean_generation, st.sim.stats.total_world_nutrients,
+                 st.ticks_per_frame, st.sim.paused ? "[PAUSED]" : "");
         glfwSetWindowTitle(win, title);
         glfwSwapBuffers(win);
     }

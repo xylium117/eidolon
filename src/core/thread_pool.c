@@ -21,8 +21,10 @@ uint32_t eid_hardware_concurrency(void) {
     long res = sysconf(_SC_NPROCESSORS_ONLN);
     n = (res > 0) ? (uint32_t)res : 4U;
 #endif
-    if (n < 1U) n = 1U;
-    if (n > 32U) n = 32U;
+    if (n < 1U)
+        n = 1U;
+    if (n > 32U)
+        n = 32U;
     return n;
 }
 
@@ -103,7 +105,8 @@ static void* worker_main(void* arg) {
             if (p->job_next < count) {
                 start = p->job_next;
                 end = start + chunk;
-                if (end > count) end = count;
+                if (end > count)
+                    end = count;
                 p->job_next = end;
             }
             LeaveCriticalSection(&p->mutex);
@@ -112,7 +115,8 @@ static void* worker_main(void* arg) {
             if (p->job_next < count) {
                 start = p->job_next;
                 end = start + chunk;
-                if (end > count) end = count;
+                if (end > count)
+                    end = count;
                 p->job_next = end;
             }
             pthread_mutex_unlock(&p->mutex);
@@ -194,7 +198,8 @@ eid_thread_pool_t* eid_thread_pool_create(uint32_t num_threads) {
 }
 
 void eid_thread_pool_destroy(eid_thread_pool_t* pool) {
-    if (!pool) return;
+    if (!pool)
+        return;
 
 #if defined(_WIN32)
     EnterCriticalSection(&pool->mutex);
@@ -229,22 +234,20 @@ uint32_t eid_thread_pool_size(const eid_thread_pool_t* pool) {
     return pool ? pool->num_threads : 1U;
 }
 
-void eid_thread_pool_parallel_for(
-    eid_thread_pool_t* pool,
-    uint32_t count,
-    uint32_t min_chunk,
-    eid_range_fn fn,
-    void* user_data
-) {
-    if (!fn || count == 0U) return;
-    if (min_chunk == 0U) min_chunk = 64U;
+void eid_thread_pool_parallel_for(eid_thread_pool_t* pool, uint32_t count, uint32_t min_chunk,
+                                  eid_range_fn fn, void* user_data) {
+    if (!fn || count == 0U)
+        return;
+    if (min_chunk == 0U)
+        min_chunk = 64U;
     if (!pool || count <= min_chunk) {
         fn(0U, count, user_data);
         return;
     }
 
     uint32_t chunk = count / (pool->num_threads * 2U);
-    if (chunk < min_chunk) chunk = min_chunk;
+    if (chunk < min_chunk)
+        chunk = min_chunk;
 
 #if defined(_WIN32)
     EnterCriticalSection(&pool->mutex);
@@ -264,11 +267,13 @@ void eid_thread_pool_parallel_for(
         if (pool->job_next < count) {
             start = pool->job_next;
             end = start + chunk;
-            if (end > count) end = count;
+            if (end > count)
+                end = count;
             pool->job_next = end;
         }
         LeaveCriticalSection(&pool->mutex);
-        if (start >= end) break;
+        if (start >= end)
+            break;
         fn(start, end, user_data);
     }
 
@@ -294,11 +299,13 @@ void eid_thread_pool_parallel_for(
         if (pool->job_next < count) {
             start = pool->job_next;
             end = start + chunk;
-            if (end > count) end = count;
+            if (end > count)
+                end = count;
             pool->job_next = end;
         }
         pthread_mutex_unlock(&pool->mutex);
-        if (start >= end) break;
+        if (start >= end)
+            break;
         fn(start, end, user_data);
     }
 

@@ -30,7 +30,8 @@ int main(void) {
     eid_nn_forward(&nn2, in, o2);
     bool changed = false;
     for (int i = 0; i < EID_NN_OUTPUTS; ++i) {
-        if (fabsf(o1[i] - o2[i]) > 1e-5f) changed = true;
+        if (fabsf(o1[i] - o2[i]) > 1e-5f)
+            changed = true;
     }
     TEST_ASSERT(changed);
 

@@ -9,7 +9,7 @@ extern "C" {
 #endif
 
 #define EID_FNV1A_OFFSET 14695981039346656037ULL
-#define EID_FNV1A_PRIME  1099511628211ULL
+#define EID_FNV1A_PRIME 1099511628211ULL
 
 uint64_t eid_hash_bytes(uint64_t hash, const void* data, size_t len);
 uint64_t eid_hash_u64(uint64_t hash, uint64_t value);

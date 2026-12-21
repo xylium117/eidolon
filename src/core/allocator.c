@@ -9,20 +9,20 @@
 
 const char* eid_status_str(eid_status_t status) {
     switch (status) {
-        case EID_OK:
-            return "OK";
-        case EID_ERR_INVALID_ARG:
-            return "INVALID_ARGUMENT";
-        case EID_ERR_OUT_OF_MEMORY:
-            return "OUT_OF_MEMORY";
-        case EID_ERR_CAPACITY_EXCEEDED:
-            return "CAPACITY_EXCEEDED";
-        case EID_ERR_IO:
-            return "IO_ERROR";
-        case EID_ERR_NUMERIC:
-            return "NUMERIC_ERROR";
-        default:
-            return "UNKNOWN_ERROR";
+    case EID_OK:
+        return "OK";
+    case EID_ERR_INVALID_ARG:
+        return "INVALID_ARGUMENT";
+    case EID_ERR_OUT_OF_MEMORY:
+        return "OUT_OF_MEMORY";
+    case EID_ERR_CAPACITY_EXCEEDED:
+        return "CAPACITY_EXCEEDED";
+    case EID_ERR_IO:
+        return "IO_ERROR";
+    case EID_ERR_NUMERIC:
+        return "NUMERIC_ERROR";
+    default:
+        return "UNKNOWN_ERROR";
     }
 }
 
@@ -34,9 +34,7 @@ static size_t align_up(size_t value, size_t alignment) {
     return (value + mask) & ~mask;
 }
 
-static bool is_power_of_two(size_t x) {
-    return x != 0 && (x & (x - 1U)) == 0;
-}
+static bool is_power_of_two(size_t x) { return x != 0 && (x & (x - 1U)) == 0; }
 
 eid_status_t eid_arena_init(eid_arena_t* arena, size_t capacity_bytes) {
     if (!arena || capacity_bytes == 0) {

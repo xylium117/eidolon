@@ -1,8 +1,8 @@
 #ifndef EIDOLON_CORE_THREAD_POOL_H
 #define EIDOLON_CORE_THREAD_POOL_H
 
-#include <stdint.h>
 #include "eidolon/core/types.h"
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -26,13 +26,8 @@ uint32_t eid_hardware_concurrency(void);
  * across the worker pool, blocking until all chunks finish.
  * If pool is NULL or count is small, executes deterministically on the calling thread.
  */
-void eid_thread_pool_parallel_for(
-    eid_thread_pool_t* pool,
-    uint32_t count,
-    uint32_t min_chunk,
-    eid_range_fn fn,
-    void* user_data
-);
+void eid_thread_pool_parallel_for(eid_thread_pool_t* pool, uint32_t count, uint32_t min_chunk,
+                                  eid_range_fn fn, void* user_data);
 
 #ifdef __cplusplus
 }

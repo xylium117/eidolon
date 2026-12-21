@@ -1,9 +1,9 @@
 #ifndef EIDOLON_ANALYTICS_ANALYTICS_H
 #define EIDOLON_ANALYTICS_ANALYTICS_H
 
-#include <stdint.h>
 #include "eidolon/genetics/speciation.h"
 #include "eidolon/organism/organism.h"
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -43,13 +43,9 @@ float eid_analytics_pearson_r(const float* x, const float* y, uint32_t count);
 /**
  * Populates a full evolutionary analytics report from current organism & species state.
  */
-void eid_analytics_compute(
-    eid_analytics_report_t* report,
-    const eid_organism_store_t* store,
-    const eid_species_registry_t* reg,
-    uint32_t prev_population,
-    uint32_t prev_active_species
-);
+void eid_analytics_compute(eid_analytics_report_t* report, const eid_organism_store_t* store,
+                           const eid_species_registry_t* reg, uint32_t prev_population,
+                           uint32_t prev_active_species);
 
 #ifdef __cplusplus
 }

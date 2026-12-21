@@ -1,11 +1,11 @@
 #ifndef EIDOLON_ORGANISM_ORGANISM_H
 #define EIDOLON_ORGANISM_ORGANISM_H
 
-#include <stdint.h>
 #include "eidolon/behaviour/neural_network.h"
 #include "eidolon/core/entity.h"
 #include "eidolon/core/types.h"
 #include "eidolon/genetics/genome.h"
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -49,11 +49,11 @@ typedef struct eid_organism_store {
     /* Physiology, ontogeny & digestion */
     float* age;
     float* energy;
-    float* gut_food;        /* Undigested biomass queue */
+    float* gut_food; /* Undigested biomass queue */
     float* health;
-    float* body_size;       /* Current size (grows from juvenile to adult) */
-    float* growth_stage;    /* [0.35, 1.0]; mature when >= 0.80 */
-    float* mass;            /* Includes armor mass penalty */
+    float* body_size;    /* Current size (grows from juvenile to adult) */
+    float* growth_stage; /* [0.35, 1.0]; mature when >= 0.80 */
+    float* mass;         /* Includes armor mass penalty */
     float* max_energy;
     float* metabolic_rate;
     float* sensory_radius;
@@ -63,17 +63,17 @@ typedef struct eid_organism_store {
     uint32_t* offspring_count;
     uint8_t* behaviour;
     uint8_t* life_stage;
-    uint8_t* sleep_state;    /* 0=awake, 1=circadian sleep, 2=cold torpor */
+    uint8_t* sleep_state; /* 0=awake, 1=circadian sleep, 2=cold torpor */
 
     /* Red Queen pathogen & immunity state */
     uint8_t* infected;
     float* pathogen_antigen; /* [0, 1] strain signature */
     float* infection_timer;
-    float* immune_memory;    /* Learned resistance to last cleared strain */
+    float* immune_memory; /* Learned resistance to last cleared strain */
 
     /* Phenotypic plasticity & epigenetic acclimatization */
-    float* acclimated_temp;  /* Shifts gradually toward ambient temperature */
-    float* induced_armor;    /* Inducible defensive spines when alarm signals are high */
+    float* acclimated_temp; /* Shifts gradually toward ambient temperature */
+    float* induced_armor;   /* Inducible defensive spines when alarm signals are high */
 
     /* Sensing cache */
     float* sensed_food;

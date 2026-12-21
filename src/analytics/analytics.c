@@ -17,7 +17,8 @@ float eid_analytics_shannon_entropy(const eid_species_registry_t* reg) {
     double h = 0.0;
     for (uint32_t i = 0; i < reg->count; ++i) {
         uint32_t c = reg->records[i].member_count;
-        if (c == 0U) continue;
+        if (c == 0U)
+            continue;
         double p = (double)c / total;
         h -= p * log(p);
     }
@@ -48,18 +49,16 @@ float eid_analytics_pearson_r(const float* x, const float* y, uint32_t count) {
         return 0.0f;
     }
     double r = num / denom;
-    if (r > 1.0) r = 1.0;
-    if (r < -1.0) r = -1.0;
+    if (r > 1.0)
+        r = 1.0;
+    if (r < -1.0)
+        r = -1.0;
     return (float)r;
 }
 
-void eid_analytics_compute(
-    eid_analytics_report_t* report,
-    const eid_organism_store_t* store,
-    const eid_species_registry_t* reg,
-    uint32_t prev_population,
-    uint32_t prev_active_species
-) {
+void eid_analytics_compute(eid_analytics_report_t* report, const eid_organism_store_t* store,
+                           const eid_species_registry_t* reg, uint32_t prev_population,
+                           uint32_t prev_active_species) {
     if (!report || !store) {
         return;
     }
@@ -71,7 +70,8 @@ void eid_analytics_compute(
     uint32_t alive = 0U;
 
     for (uint32_t i = 0; i < store->high_water; ++i) {
-        if (!store->pool.alive[i]) continue;
+        if (!store->pool.alive[i])
+            continue;
         alive += 1U;
         for (int g = 0; g < EID_GENE_COUNT; ++g) {
             double v = (double)store->genomes[i].genes[g];
@@ -89,7 +89,8 @@ void eid_analytics_compute(
         for (int g = 0; g < EID_GENE_COUNT; ++g) {
             double m = sum[g] * inv;
             double v = sq[g] * inv - m * m;
-            if (v < 0.0) v = 0.0;
+            if (v < 0.0)
+                v = 0.0;
             report->trait_mean[g] = (float)m;
             report->trait_variance[g] = (float)v;
         }
@@ -98,19 +99,26 @@ void eid_analytics_compute(
             double ms = s_speed * inv, mz = s_size * inv, me = s_eff * inv, mo = s_off * inv;
             double ns = 0.0, ds2 = 0.0, nz = 0.0, dz2 = 0.0, ne = 0.0, de2 = 0.0, do2 = 0.0;
             for (uint32_t i = 0; i < store->high_water; ++i) {
-                if (!store->pool.alive[i]) continue;
+                if (!store->pool.alive[i])
+                    continue;
                 double ds = (double)store->genomes[i].genes[EID_GENE_MAX_SPEED] - ms;
                 double dz = (double)store->genomes[i].genes[EID_GENE_BODY_SIZE] - mz;
                 double de = (double)store->genomes[i].genes[EID_GENE_METABOLIC_EFFICIENCY] - me;
                 double dof = (double)store->offspring_count[i] - mo;
-                ns += ds * dof; ds2 += ds * ds;
-                nz += dz * dof; dz2 += dz * dz;
-                ne += de * dof; de2 += de * de;
+                ns += ds * dof;
+                ds2 += ds * ds;
+                nz += dz * dof;
+                dz2 += dz * dz;
+                ne += de * dof;
+                de2 += de * de;
                 do2 += dof * dof;
             }
-            if (ds2 > 1e-12 && do2 > 1e-12) report->corr_speed_offspring = (float)(ns / sqrt(ds2 * do2));
-            if (dz2 > 1e-12 && do2 > 1e-12) report->corr_size_offspring = (float)(nz / sqrt(dz2 * do2));
-            if (de2 > 1e-12 && do2 > 1e-12) report->corr_eff_offspring = (float)(ne / sqrt(de2 * do2));
+            if (ds2 > 1e-12 && do2 > 1e-12)
+                report->corr_speed_offspring = (float)(ns / sqrt(ds2 * do2));
+            if (dz2 > 1e-12 && do2 > 1e-12)
+                report->corr_size_offspring = (float)(nz / sqrt(dz2 * do2));
+            if (de2 > 1e-12 && do2 > 1e-12)
+                report->corr_eff_offspring = (float)(ne / sqrt(de2 * do2));
         }
     }
 

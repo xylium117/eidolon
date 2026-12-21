@@ -35,7 +35,8 @@ int main(void) {
     eid_spatial_grid_rebuild(&grid, &store);
 
     uint32_t found[8];
-    uint32_t n = eid_spatial_grid_query_radius(&grid, &w, &store, 2.0f, 2.0f, 6.0f, h0.index, found, 8U);
+    uint32_t n =
+        eid_spatial_grid_query_radius(&grid, &w, &store, 2.0f, 2.0f, 6.0f, h0.index, found, 8U);
     TEST_ASSERT(n == 1U);
     TEST_ASSERT(found[0] == h1.index);
 

@@ -14,7 +14,7 @@ extern "C" {
 #define EIDOLON_VERSION_PATCH 0
 
 #define EIDOLON_INVALID_INDEX UINT32_MAX
-#define EIDOLON_INVALID_ID    UINT64_MAX
+#define EIDOLON_INVALID_ID UINT64_MAX
 
 typedef enum eid_status {
     EID_OK = 0,

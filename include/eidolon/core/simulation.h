@@ -6,11 +6,11 @@
 
 #include "eidolon/analytics/analytics.h"
 #include "eidolon/analytics/lineage.h"
-#include "eidolon/ecology/food_web.h"
 #include "eidolon/core/rng.h"
 #include "eidolon/core/thread_pool.h"
 #include "eidolon/core/timestep.h"
 #include "eidolon/core/types.h"
+#include "eidolon/ecology/food_web.h"
 #include "eidolon/genetics/genome.h"
 #include "eidolon/genetics/speciation.h"
 #include "eidolon/organism/organism.h"
@@ -46,7 +46,7 @@ typedef struct eid_sim_config {
     bool pathogens_enabled;
     bool seasons_enabled;
     bool use_neural_brains;
-    bool fast_realtime_mode;    /* Skip per-tick state_hash & gene variance in GUI */
+    bool fast_realtime_mode; /* Skip per-tick state_hash & gene variance in GUI */
     float initial_predator_fraction;
     float speciation_threshold;
     uint32_t worker_threads;
@@ -142,19 +142,9 @@ void eid_simulation_set_threads(eid_simulation_t* sim, uint32_t num_threads);
  * Interactive spawn helper:
  *   guild 0 = herbivore, 1 = predator, 2 = scavenger/detritivore
  */
-eid_handle_t eid_simulation_spawn_guild(
-    eid_simulation_t* sim,
-    float x,
-    float y,
-    int guild
-);
+eid_handle_t eid_simulation_spawn_guild(eid_simulation_t* sim, float x, float y, int guild);
 
-eid_handle_t eid_simulation_spawn_at(
-    eid_simulation_t* sim,
-    float x,
-    float y,
-    bool predator
-);
+eid_handle_t eid_simulation_spawn_at(eid_simulation_t* sim, float x, float y, bool predator);
 
 void eid_simulation_step(eid_simulation_t* sim);
 uint64_t eid_simulation_state_hash(const eid_simulation_t* sim);

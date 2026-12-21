@@ -3,12 +3,14 @@
 #include <string.h>
 
 void eid_food_web_reset(eid_food_web_t* web) {
-    if (!web) return;
+    if (!web)
+        return;
     memset(web, 0, sizeof(*web));
 }
 
 void eid_food_web_begin_tick(eid_food_web_t* web) {
-    if (!web) return;
+    if (!web)
+        return;
     web->arc_count = 0U;
 
     uint32_t write = 0U;
@@ -24,16 +26,8 @@ void eid_food_web_begin_tick(eid_food_web_t* web) {
     web->edge_count = write;
 }
 
-void eid_food_web_record(
-    eid_food_web_t* web,
-    uint32_t src_species,
-    uint32_t dst_species,
-    eid_rel_type_t type,
-    float x1,
-    float y1,
-    float x2,
-    float y2
-) {
+void eid_food_web_record(eid_food_web_t* web, uint32_t src_species, uint32_t dst_species,
+                         eid_rel_type_t type, float x1, float y1, float x2, float y2) {
     if (!web || src_species == 0U || dst_species == 0U || src_species == dst_species) {
         return;
     }
@@ -49,9 +43,11 @@ void eid_food_web_record(
 
     for (uint32_t i = 0; i < web->edge_count; ++i) {
         eid_rel_edge_t* e = &web->edges[i];
-        if (e->src_species == src_species && e->dst_species == dst_species && e->type == (uint8_t)type) {
+        if (e->src_species == src_species && e->dst_species == dst_species &&
+            e->type == (uint8_t)type) {
             e->strength += 1.0f;
-            if (e->strength > 60.0f) e->strength = 60.0f;
+            if (e->strength > 60.0f)
+                e->strength = 60.0f;
             e->events += 1U;
             return;
         }

@@ -1,10 +1,7 @@
 #include "eidolon/behaviour/utility_ai.h"
 
-void eid_utility_evaluate(
-    const eid_genome_t* genome,
-    const eid_utility_inputs_t* inputs,
-    eid_utility_scores_t* out_scores
-) {
+void eid_utility_evaluate(const eid_genome_t* genome, const eid_utility_inputs_t* inputs,
+                          eid_utility_scores_t* out_scores) {
     float exploration = genome->genes[EID_GENE_EXPLORATION];
     float fear = genome->genes[EID_GENE_FEAR_RESPONSE];
     float aggr = genome->genes[EID_GENE_AGGRESSION];
@@ -13,8 +10,8 @@ void eid_utility_evaluate(
     float chem = genome->genes[EID_GENE_CHEM_SIGNALLING];
 
     out_scores->wander = 0.20f + 0.35f * exploration;
-    out_scores->forage = (1.0f - 0.55f * food_pref) *
-                         (0.65f * inputs->hunger + 0.90f * inputs->food_grad_mag);
+    out_scores->forage =
+        (1.0f - 0.55f * food_pref) * (0.65f * inputs->hunger + 0.90f * inputs->food_grad_mag);
     out_scores->flee = inputs->threat_urgency * (0.60f + 1.25f * fear);
     out_scores->hunt = inputs->prey_opportunity * (0.45f + 0.95f * food_pref) *
                        (0.35f + 0.85f * aggr) * (0.40f + 0.80f * inputs->hunger);

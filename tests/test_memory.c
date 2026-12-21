@@ -1,7 +1,7 @@
-#include <stdint.h>
 #include "eidolon/core/allocator.h"
 #include "eidolon/core/entity.h"
 #include "test_common.h"
+#include <stdint.h>
 
 int main(void) {
     /* 1. Arena allocation, alignment, overflow safety, and reset */

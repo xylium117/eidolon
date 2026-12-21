@@ -1,10 +1,10 @@
 #ifndef EIDOLON_ANALYTICS_LINEAGE_H
 #define EIDOLON_ANALYTICS_LINEAGE_H
 
-#include <stdbool.h>
-#include <stdint.h>
 #include "eidolon/core/types.h"
 #include "eidolon/genetics/genome.h"
+#include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -23,7 +23,7 @@ typedef struct eid_lineage_entry {
     uint64_t id;
     uint64_t parent_a_id;
     uint64_t parent_b_id;
-    uint64_t child_head;    /* Intrusive linked list of direct offspring */
+    uint64_t child_head; /* Intrusive linked list of direct offspring */
     uint64_t next_sibling;
     uint32_t species_id;
     uint32_t generation;
@@ -56,33 +56,18 @@ eid_status_t eid_lineage_log_init(eid_lineage_log_t* log, uint32_t capacity_pow2
 void eid_lineage_log_destroy(eid_lineage_log_t* log);
 void eid_lineage_log_reset(eid_lineage_log_t* log);
 
-void eid_lineage_record_birth(
-    eid_lineage_log_t* log,
-    uint64_t id,
-    uint64_t parent_a_id,
-    uint64_t parent_b_id,
-    uint32_t species_id,
-    uint32_t generation,
-    uint64_t birth_tick,
-    const eid_genome_t* genome,
-    const eid_genome_t* parent_genome
-);
+void eid_lineage_record_birth(eid_lineage_log_t* log, uint64_t id, uint64_t parent_a_id,
+                              uint64_t parent_b_id, uint32_t species_id, uint32_t generation,
+                              uint64_t birth_tick, const eid_genome_t* genome,
+                              const eid_genome_t* parent_genome);
 
-void eid_lineage_record_death(
-    eid_lineage_log_t* log,
-    uint64_t id,
-    uint64_t death_tick,
-    eid_death_cause_t cause
-);
+void eid_lineage_record_death(eid_lineage_log_t* log, uint64_t id, uint64_t death_tick,
+                              eid_death_cause_t cause);
 
 const eid_lineage_entry_t* eid_lineage_find(const eid_lineage_log_t* log, uint64_t id);
 
-uint32_t eid_lineage_find_children(
-    const eid_lineage_log_t* log,
-    uint64_t parent_id,
-    const eid_lineage_entry_t** out_children,
-    uint32_t max_out
-);
+uint32_t eid_lineage_find_children(const eid_lineage_log_t* log, uint64_t parent_id,
+                                   const eid_lineage_entry_t** out_children, uint32_t max_out);
 
 const char* eid_death_cause_str(uint8_t cause);
 

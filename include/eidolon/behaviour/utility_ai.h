@@ -38,11 +38,8 @@ typedef struct eid_utility_scores {
     eid_extended_behaviour_t selected;
 } eid_utility_scores_t;
 
-void eid_utility_evaluate(
-    const eid_genome_t* genome,
-    const eid_utility_inputs_t* inputs,
-    eid_utility_scores_t* out_scores
-);
+void eid_utility_evaluate(const eid_genome_t* genome, const eid_utility_inputs_t* inputs,
+                          eid_utility_scores_t* out_scores);
 
 #ifdef __cplusplus
 }

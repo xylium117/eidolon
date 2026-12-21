@@ -1,9 +1,9 @@
 #ifndef EIDOLON_CORE_ALLOCATOR_H
 #define EIDOLON_CORE_ALLOCATOR_H
 
+#include "eidolon/core/types.h"
 #include <stddef.h>
 #include <stdint.h>
-#include "eidolon/core/types.h"
 
 #ifdef __cplusplus
 extern "C" {

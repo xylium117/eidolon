@@ -85,6 +85,5 @@ bool eid_entity_pool_is_valid(const eid_entity_pool_t* pool, eid_handle_t handle
     if (!pool || handle.index >= pool->capacity || handle.generation == 0U) {
         return false;
     }
-    return pool->alive[handle.index] != 0U &&
-           pool->generations[handle.index] == handle.generation;
+    return pool->alive[handle.index] != 0U && pool->generations[handle.index] == handle.generation;
 }

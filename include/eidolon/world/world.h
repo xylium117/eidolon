@@ -1,10 +1,10 @@
 #ifndef EIDOLON_WORLD_WORLD_H
 #define EIDOLON_WORLD_WORLD_H
 
-#include <stdint.h>
 #include "eidolon/core/rng.h"
 #include "eidolon/core/thread_pool.h"
 #include "eidolon/core/types.h"
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -16,21 +16,21 @@ typedef struct eid_world_config {
     uint32_t grid_width;
     uint32_t grid_height;
     eid_boundary_mode_t boundary_mode;
-    float diffusion_coeff;      /* D_N in dN/dt = D_N * laplacian(N) + R - C */
-    float regeneration_rate;    /* Base autotroph/nutrient photosynthetic growth rate */
-    float max_cell_nutrient;    /* Carrying capacity per cell */
-    float initial_density;      /* Mean initial nutrient fraction [0, 1] */
-    float temperature_base;     /* Ambient world temperature (deg C) */
-    uint32_t cluster_count;     /* Number of Gaussian nutrient clusters */
-    float toxicity_diffusion;   /* Diffusion coeff for toxicity field */
-    float toxicity_decay;       /* Exponential decay rate per second */
-    float pheromone_diffusion;  /* Diffusion coeff for chemical pheromone field */
-    float pheromone_decay;      /* Exponential decay rate per second */
+    float diffusion_coeff;     /* D_N in dN/dt = D_N * laplacian(N) + R - C */
+    float regeneration_rate;   /* Base autotroph/nutrient photosynthetic growth rate */
+    float max_cell_nutrient;   /* Carrying capacity per cell */
+    float initial_density;     /* Mean initial nutrient fraction [0, 1] */
+    float temperature_base;    /* Ambient world temperature (deg C) */
+    uint32_t cluster_count;    /* Number of Gaussian nutrient clusters */
+    float toxicity_diffusion;  /* Diffusion coeff for toxicity field */
+    float toxicity_decay;      /* Exponential decay rate per second */
+    float pheromone_diffusion; /* Diffusion coeff for chemical pheromone field */
+    float pheromone_decay;     /* Exponential decay rate per second */
     /* Biological Realism v2 climate & terrain */
-    float seasonal_amplitude;   /* Seasonal temperature swing (+/- deg C) */
-    float season_period_sec;    /* Full year length in simulation seconds */
-    float day_period_sec;       /* Full day-night cycle in simulation seconds */
-    float carrion_decay_rate;   /* Rate at which carrion mineralizes into nutrients */
+    float seasonal_amplitude; /* Seasonal temperature swing (+/- deg C) */
+    float season_period_sec;  /* Full year length in simulation seconds */
+    float day_period_sec;     /* Full day-night cycle in simulation seconds */
+    float carrion_decay_rate; /* Rate at which carrion mineralizes into nutrients */
 } eid_world_config_t;
 
 typedef struct eid_world {
@@ -38,25 +38,25 @@ typedef struct eid_world {
     uint32_t cell_count;
     float cell_width;
     float cell_height;
-    float* nutrients;           /* Autotroph / plant biomass field [0, max_cell_nutrient] */
-    float* nutrients_scratch;   /* Reusable double buffer for explicit diffusion */
-    float* temperature;         /* Spatial base temperature field (deg C) */
-    float* toxicity;            /* Environmental toxicity field [0, 1] */
-    float* pheromone;           /* Chemical signalling pheromone field [0, 1] */
-    float* carrion;             /* Decaying carcass biomass field [0, max_cell_nutrient] */
-    float* plankton;            /* Aquatic phytoplankton in water basins [0, max_cell_nutrient] */
-    float* alarm_pheromone;     /* Fast-decaying danger alarm signal [0, 1] */
-    float* elevation;           /* Procedural fBM terrain height [0, 1] (<0.30 = water, >0.80 = ridge) */
-    float* moisture;            /* Biome moisture [0, 1] driving photosynthesis */
-    float* microbes;            /* Soil microbial decomposer biomass [0, 1] */
-    float* flow_x;              /* Downhill water/river current X [-1, 1] */
-    float* flow_y;              /* Downhill water/river current Y [-1, 1] */
-    float* shrubs;              /* Hardy woody shrubs [0, max_cell_nutrient] */
-    float* fruits;              /* Seasonal fruit/nectar biomass [0, max_cell_nutrient * 0.5] */
-    float storm_x;              /* Moving weather front center X (world units) */
-    float storm_y;              /* Moving weather front center Y (world units) */
-    float storm_radius;         /* Moving weather front radius (world units) */
-    float current_light;        /* Global photosynthetic sunlight [0.15, 1.0] (day/night + season) */
+    float* nutrients;         /* Autotroph / plant biomass field [0, max_cell_nutrient] */
+    float* nutrients_scratch; /* Reusable double buffer for explicit diffusion */
+    float* temperature;       /* Spatial base temperature field (deg C) */
+    float* toxicity;          /* Environmental toxicity field [0, 1] */
+    float* pheromone;         /* Chemical signalling pheromone field [0, 1] */
+    float* carrion;           /* Decaying carcass biomass field [0, max_cell_nutrient] */
+    float* plankton;          /* Aquatic phytoplankton in water basins [0, max_cell_nutrient] */
+    float* alarm_pheromone;   /* Fast-decaying danger alarm signal [0, 1] */
+    float* elevation;    /* Procedural fBM terrain height [0, 1] (<0.30 = water, >0.80 = ridge) */
+    float* moisture;     /* Biome moisture [0, 1] driving photosynthesis */
+    float* microbes;     /* Soil microbial decomposer biomass [0, 1] */
+    float* flow_x;       /* Downhill water/river current X [-1, 1] */
+    float* flow_y;       /* Downhill water/river current Y [-1, 1] */
+    float* shrubs;       /* Hardy woody shrubs [0, max_cell_nutrient] */
+    float* fruits;       /* Seasonal fruit/nectar biomass [0, max_cell_nutrient * 0.5] */
+    float storm_x;       /* Moving weather front center X (world units) */
+    float storm_y;       /* Moving weather front center Y (world units) */
+    float storm_radius;  /* Moving weather front radius (world units) */
+    float current_light; /* Global photosynthetic sunlight [0.15, 1.0] (day/night + season) */
     float seasonal_temp_offset; /* Current seasonal temperature delta (deg C) */
     float season_phase;         /* [0, 1) position in year */
     float day_phase;            /* [0, 1) position in day */

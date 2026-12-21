@@ -1,9 +1,9 @@
 #ifndef EIDOLON_RENDERING_RENDER_STATE_H
 #define EIDOLON_RENDERING_RENDER_STATE_H
 
-#include <stdint.h>
 #include "eidolon/core/types.h"
 #include "eidolon/organism/organism.h"
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -74,19 +74,11 @@ eid_vec2_t eid_camera_world_to_screen(const eid_camera_t* cam, float world_x, fl
 
 eid_status_t eid_render_snapshot_init(eid_render_snapshot_t* snap, uint32_t capacity);
 void eid_render_snapshot_destroy(eid_render_snapshot_t* snap);
-uint32_t eid_render_snapshot_build(
-    eid_render_snapshot_t* snap,
-    const eid_organism_store_t* store,
-    uint64_t tick,
-    eid_vis_mode_t vis_mode
-);
+uint32_t eid_render_snapshot_build(eid_render_snapshot_t* snap, const eid_organism_store_t* store,
+                                   uint64_t tick, eid_vis_mode_t vis_mode);
 
-eid_handle_t eid_pick_organism(
-    const eid_organism_store_t* store,
-    float world_x,
-    float world_y,
-    float pick_radius
-);
+eid_handle_t eid_pick_organism(const eid_organism_store_t* store, float world_x, float world_y,
+                               float pick_radius);
 
 #ifdef __cplusplus
 }

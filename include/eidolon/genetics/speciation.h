@@ -1,11 +1,11 @@
 #ifndef EIDOLON_GENETICS_SPECIATION_H
 #define EIDOLON_GENETICS_SPECIATION_H
 
-#include <stdbool.h>
-#include <stdint.h>
 #include "eidolon/core/types.h"
 #include "eidolon/genetics/genome.h"
 #include "eidolon/organism/organism.h"
+#include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -34,26 +34,16 @@ typedef struct eid_species_registry {
     float distance_threshold;
 } eid_species_registry_t;
 
-eid_status_t eid_species_registry_init(
-    eid_species_registry_t* reg,
-    uint32_t max_species,
-    float distance_threshold
-);
+eid_status_t eid_species_registry_init(eid_species_registry_t* reg, uint32_t max_species,
+                                       float distance_threshold);
 void eid_species_registry_destroy(eid_species_registry_t* reg);
 void eid_species_registry_reset(eid_species_registry_t* reg);
 
-uint32_t eid_species_classify(
-    eid_species_registry_t* reg,
-    const eid_genome_t* genome,
-    uint32_t parent_species_id,
-    uint64_t tick
-);
+uint32_t eid_species_classify(eid_species_registry_t* reg, const eid_genome_t* genome,
+                              uint32_t parent_species_id, uint64_t tick);
 
-uint32_t eid_species_update_counts(
-    eid_species_registry_t* reg,
-    const eid_organism_store_t* store,
-    uint64_t tick
-);
+uint32_t eid_species_update_counts(eid_species_registry_t* reg, const eid_organism_store_t* store,
+                                   uint64_t tick);
 
 #ifdef __cplusplus
 }

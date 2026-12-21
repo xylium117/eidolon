@@ -1,15 +1,15 @@
 #ifndef EIDOLON_BEHAVIOUR_NEURAL_NETWORK_H
 #define EIDOLON_BEHAVIOUR_NEURAL_NETWORK_H
 
-#include <stdint.h>
 #include "eidolon/core/rng.h"
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define EID_NN_INPUTS  8
-#define EID_NN_HIDDEN  6
+#define EID_NN_INPUTS 8
+#define EID_NN_HIDDEN 6
 #define EID_NN_OUTPUTS 4
 
 /**
@@ -31,23 +31,12 @@ typedef struct eid_neural_net {
 
 void eid_nn_init_random(eid_neural_net_t* nn, eid_rng_t* rng, float scale);
 void eid_nn_mutate(eid_neural_net_t* nn, float prob, float strength, eid_rng_t* rng);
-void eid_nn_crossover(
-    const eid_neural_net_t* a,
-    const eid_neural_net_t* b,
-    eid_neural_net_t* out,
-    eid_rng_t* rng
-);
-void eid_nn_forward(
-    const eid_neural_net_t* nn,
-    const float inputs[EID_NN_INPUTS],
-    float outputs[EID_NN_OUTPUTS]
-);
-void eid_nn_forward_recurrent(
-    const eid_neural_net_t* nn,
-    const float inputs[EID_NN_INPUTS],
-    float hidden_state[EID_NN_HIDDEN],
-    float outputs[EID_NN_OUTPUTS]
-);
+void eid_nn_crossover(const eid_neural_net_t* a, const eid_neural_net_t* b, eid_neural_net_t* out,
+                      eid_rng_t* rng);
+void eid_nn_forward(const eid_neural_net_t* nn, const float inputs[EID_NN_INPUTS],
+                    float outputs[EID_NN_OUTPUTS]);
+void eid_nn_forward_recurrent(const eid_neural_net_t* nn, const float inputs[EID_NN_INPUTS],
+                              float hidden_state[EID_NN_HIDDEN], float outputs[EID_NN_OUTPUTS]);
 
 #ifdef __cplusplus
 }

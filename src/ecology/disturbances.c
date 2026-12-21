@@ -3,52 +3,47 @@
 #include <math.h>
 
 static float clamp01(float v) {
-    if (v < 0.0f) return 0.0f;
-    if (v > 1.0f) return 1.0f;
+    if (v < 0.0f)
+        return 0.0f;
+    if (v > 1.0f)
+        return 1.0f;
     return v;
 }
 
-void eid_disturbance_apply(
-    eid_simulation_t* sim,
-    eid_disturbance_type_t type,
-    float magnitude
-) {
-    if (!sim) return;
+void eid_disturbance_apply(eid_simulation_t* sim, eid_disturbance_type_t type, float magnitude) {
+    if (!sim)
+        return;
     eid_world_t* w = &sim->world;
     float max_n = w->config.max_cell_nutrient;
 
     switch (type) {
-        case EID_DISTURB_RESOURCE_COLLAPSE: {
-            float retain = 1.0f - clamp01(magnitude);
-            for (uint32_t i = 0; i < w->cell_count; ++i) {
-                w->nutrients[i] *= retain;
-            }
-            (void)eid_world_recompute_total_nutrients(w);
-            break;
+    case EID_DISTURB_RESOURCE_COLLAPSE: {
+        float retain = 1.0f - clamp01(magnitude);
+        for (uint32_t i = 0; i < w->cell_count; ++i) {
+            w->nutrients[i] *= retain;
         }
-        case EID_DISTURB_NUTRIENT_INFLUX: {
-            float add = max_n * clamp01(magnitude);
-            for (uint32_t i = 0; i < w->cell_count; ++i) {
-                float next = w->nutrients[i] + add;
-                w->nutrients[i] = (next > max_n) ? max_n : next;
-            }
-            (void)eid_world_recompute_total_nutrients(w);
-            break;
+        (void)eid_world_recompute_total_nutrients(w);
+        break;
+    }
+    case EID_DISTURB_NUTRIENT_INFLUX: {
+        float add = max_n * clamp01(magnitude);
+        for (uint32_t i = 0; i < w->cell_count; ++i) {
+            float next = w->nutrients[i] + add;
+            w->nutrients[i] = (next > max_n) ? max_n : next;
         }
-        case EID_DISTURB_TEMP_SHIFT:
-            for (uint32_t i = 0; i < w->cell_count; ++i) {
-                w->temperature[i] += magnitude;
-            }
-            break;
+        (void)eid_world_recompute_total_nutrients(w);
+        break;
+    }
+    case EID_DISTURB_TEMP_SHIFT:
+        for (uint32_t i = 0; i < w->cell_count; ++i) {
+            w->temperature[i] += magnitude;
+        }
+        break;
     }
 }
 
-bool eid_ecology_resolve_predation(
-    eid_simulation_t* sim,
-    uint32_t pred_i,
-    uint32_t prey_i,
-    float dt
-) {
+bool eid_ecology_resolve_predation(eid_simulation_t* sim, uint32_t pred_i, uint32_t prey_i,
+                                   float dt) {
     eid_organism_store_t* o = &sim->organisms;
     if (!o->pool.alive[pred_i] || !o->pool.alive[prey_i] || pred_i == prey_i) {
         return false;
@@ -95,21 +90,22 @@ bool eid_ecology_resolve_predation(
         holling3 = (h_cnt * h_cnt) / (h_cnt * h_cnt + ref_k * ref_k + 1.0f);
     }
 
-    float capture_prob = clamp01(
-        size_ratio * (0.50f + 0.45f * aggr) * (1.0f + 0.30f * pred_venom) *
-        (1.0f - 0.30f * fear) * (1.0f - 0.45f * armor) * (1.0f - 0.30f * prey_venom) * holling3
-    );
+    float capture_prob = clamp01(size_ratio * (0.50f + 0.45f * aggr) * (1.0f + 0.30f * pred_venom) *
+                                 (1.0f - 0.30f * fear) * (1.0f - 0.45f * armor) *
+                                 (1.0f - 0.30f * prey_venom) * holling3);
 
     if (eid_rng_float01(&sim->rng.events) > capture_prob) {
         return false;
     }
 
     /* Captured biomass enters predator gut + leaves carrion; 3.2s handling cooldown */
-    float meat_units = (1.55f * prey_mass + o->energy[prey_i] * 0.04f) * (0.70f + 0.30f * food_pref);
+    float meat_units =
+        (1.55f * prey_mass + o->energy[prey_i] * 0.04f) * (0.70f + 0.30f * food_pref);
     o->gut_food[pred_i] += meat_units;
     o->hunt_cooldown[pred_i] = 3.2f;
     if (sim->config.recycling_enabled) {
-        eid_world_deposit_carrion(&sim->world, o->pos_x[prey_i], o->pos_y[prey_i], meat_units * 0.40f);
+        eid_world_deposit_carrion(&sim->world, o->pos_x[prey_i], o->pos_y[prey_i],
+                                  meat_units * 0.40f);
     }
 
     eid_handle_t prey_h;

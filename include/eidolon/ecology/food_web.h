@@ -8,11 +8,11 @@ extern "C" {
 #endif
 
 #define EID_FOOD_WEB_MAX_EDGES 256U
-#define EID_FOOD_WEB_MAX_ARCS  128U
+#define EID_FOOD_WEB_MAX_ARCS 128U
 
 typedef enum eid_rel_type {
-    EID_REL_PREDATION  = 0,
-    EID_REL_SYMBIOSIS  = 1,
+    EID_REL_PREDATION = 0,
+    EID_REL_SYMBIOSIS = 1,
     EID_REL_PARASITISM = 2
 } eid_rel_type_t;
 
@@ -45,16 +45,8 @@ typedef struct eid_food_web {
 
 void eid_food_web_reset(eid_food_web_t* web);
 void eid_food_web_begin_tick(eid_food_web_t* web);
-void eid_food_web_record(
-    eid_food_web_t* web,
-    uint32_t src_species,
-    uint32_t dst_species,
-    eid_rel_type_t type,
-    float x1,
-    float y1,
-    float x2,
-    float y2
-);
+void eid_food_web_record(eid_food_web_t* web, uint32_t src_species, uint32_t dst_species,
+                         eid_rel_type_t type, float x1, float y1, float x2, float y2);
 
 #ifdef __cplusplus
 }
