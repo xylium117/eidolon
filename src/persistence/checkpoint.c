@@ -33,7 +33,7 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
 
     eid_checkpoint_header_t hdr;
     hdr.magic = EIDOLON_CHECKPOINT_MAGIC;
-    hdr.version = 4U;
+    hdr.version = 5U;
     hdr.gene_count = EID_GENE_COUNT;
     hdr.cell_count = sim->world.cell_count;
     hdr.high_water = sim->organisms.high_water;
@@ -52,8 +52,13 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
     ok = ok && write_all(f, sim->world.toxicity, sizeof(float), hdr.cell_count);
     ok = ok && write_all(f, sim->world.pheromone, sizeof(float), hdr.cell_count);
     ok = ok && write_all(f, sim->world.carrion, sizeof(float), hdr.cell_count);
+    ok = ok && write_all(f, sim->world.plankton, sizeof(float), hdr.cell_count);
+    ok = ok && write_all(f, sim->world.alarm_pheromone, sizeof(float), hdr.cell_count);
     ok = ok && write_all(f, sim->world.elevation, sizeof(float), hdr.cell_count);
     ok = ok && write_all(f, sim->world.moisture, sizeof(float), hdr.cell_count);
+    ok = ok && write_all(f, &sim->world.oxygen, sizeof(float), 1);
+    ok = ok && write_all(f, &sim->world.co2, sizeof(float), 1);
+    ok = ok && write_all(f, &sim->world.rainfall, sizeof(float), 1);
 
     ok = ok && write_all(f, &sim->species.count, sizeof(uint32_t), 1);
     ok = ok && write_all(f, &sim->species.active_count, sizeof(uint32_t), 1);
@@ -94,6 +99,7 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
     ok = ok && write_all(f, o->lifetime_food, sizeof(float), hw);
     ok = ok && write_all(f, o->offspring_count, sizeof(uint32_t), hw);
     ok = ok && write_all(f, o->behaviour, sizeof(uint8_t), hw);
+    ok = ok && write_all(f, o->life_stage, sizeof(uint8_t), hw);
     ok = ok && write_all(f, o->infected, sizeof(uint8_t), hw);
     ok = ok && write_all(f, o->pathogen_antigen, sizeof(float), hw);
     ok = ok && write_all(f, o->infection_timer, sizeof(float), hw);
@@ -118,7 +124,7 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     eid_checkpoint_header_t hdr;
     if (!read_all(f, &hdr, sizeof(hdr), 1) ||
         hdr.magic != EIDOLON_CHECKPOINT_MAGIC ||
-        hdr.version != 4U ||
+        hdr.version != 5U ||
         hdr.gene_count != EID_GENE_COUNT) {
         fclose(f);
         return EID_ERR_INVALID_ARG;
@@ -151,8 +157,13 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     ok = ok && read_all(f, sim->world.toxicity, sizeof(float), hdr.cell_count);
     ok = ok && read_all(f, sim->world.pheromone, sizeof(float), hdr.cell_count);
     ok = ok && read_all(f, sim->world.carrion, sizeof(float), hdr.cell_count);
+    ok = ok && read_all(f, sim->world.plankton, sizeof(float), hdr.cell_count);
+    ok = ok && read_all(f, sim->world.alarm_pheromone, sizeof(float), hdr.cell_count);
     ok = ok && read_all(f, sim->world.elevation, sizeof(float), hdr.cell_count);
     ok = ok && read_all(f, sim->world.moisture, sizeof(float), hdr.cell_count);
+    ok = ok && read_all(f, &sim->world.oxygen, sizeof(float), 1);
+    ok = ok && read_all(f, &sim->world.co2, sizeof(float), 1);
+    ok = ok && read_all(f, &sim->world.rainfall, sizeof(float), 1);
 
     uint32_t sp_count = 0U;
     ok = ok && read_all(f, &sp_count, sizeof(uint32_t), 1);
@@ -201,6 +212,7 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     ok = ok && read_all(f, o->lifetime_food, sizeof(float), hw);
     ok = ok && read_all(f, o->offspring_count, sizeof(uint32_t), hw);
     ok = ok && read_all(f, o->behaviour, sizeof(uint8_t), hw);
+    ok = ok && read_all(f, o->life_stage, sizeof(uint8_t), hw);
     ok = ok && read_all(f, o->infected, sizeof(uint8_t), hw);
     ok = ok && read_all(f, o->pathogen_antigen, sizeof(float), hw);
     ok = ok && read_all(f, o->infection_timer, sizeof(float), hw);

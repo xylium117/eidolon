@@ -83,6 +83,9 @@ typedef struct eid_sim_stats {
     double total_world_carrion;
     float current_light;
     float seasonal_temp_offset;
+    float oxygen;
+    float co2;
+    float rainfall;
     float mean_generation;
     float mean_age;
     float mean_speed;

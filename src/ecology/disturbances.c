@@ -78,22 +78,25 @@ bool eid_ecology_resolve_predation(
     o->energy[pred_i] -= attack_cost;
 
     float aggr = o->genomes[pred_i].genes[EID_GENE_AGGRESSION];
+    float pred_venom = o->genomes[pred_i].genes[EID_GENE_VENOM];
     float fear = o->genomes[prey_i].genes[EID_GENE_FEAR_RESPONSE];
     float armor = o->genomes[prey_i].genes[EID_GENE_ARMOR];
+    float prey_venom = o->genomes[prey_i].genes[EID_GENE_VENOM];
     float size_ratio = pred_mass / (pred_mass + prey_mass);
-    float refuge_factor = (sim->stats.herbivore_count < 35U) ? 0.35f : 1.0f;
+    float refuge_factor = (sim->stats.herbivore_count < 45U) ? 0.25f : 1.0f;
     float capture_prob = clamp01(
-        size_ratio * (0.42f + 0.50f * aggr) * (1.0f - 0.35f * fear) * (1.0f - 0.50f * armor) * refuge_factor
+        size_ratio * (0.40f + 0.45f * aggr) * (1.0f + 0.30f * pred_venom) *
+        (1.0f - 0.35f * fear) * (1.0f - 0.50f * armor) * (1.0f - 0.35f * prey_venom) * refuge_factor
     );
 
     if (eid_rng_float01(&sim->rng.events) > capture_prob) {
         return false;
     }
 
-    /* Captured biomass enters the predator's gut + leaves carrion; predator enters handling cooldown. */
-    float meat_units = (1.4f * prey_mass + o->energy[prey_i] * 0.04f) * (0.65f + 0.35f * food_pref);
+    /* Captured biomass enters the predator's gut + leaves carrion; predator enters 6s handling cooldown. */
+    float meat_units = (1.05f * prey_mass + o->energy[prey_i] * 0.03f) * (0.65f + 0.35f * food_pref);
     o->gut_food[pred_i] += meat_units;
-    o->hunt_cooldown[pred_i] = 4.5f;
+    o->hunt_cooldown[pred_i] = 6.0f;
     if (sim->config.recycling_enabled) {
         eid_world_deposit_carrion(&sim->world, o->pos_x[prey_i], o->pos_y[prey_i], meat_units * 0.40f);
     }

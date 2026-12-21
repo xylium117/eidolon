@@ -91,7 +91,8 @@ int main(void) {
     }
     TEST_ASSERT(sustain.stats.population >= 30U);
     TEST_ASSERT(sustain.stats.active_species >= 3U);
-    TEST_ASSERT(sustain.stats.herbivore_count > 0U);
+    TEST_ASSERT(sustain.stats.herbivore_count >= 40U);
+    TEST_ASSERT(sustain.stats.herbivore_count > sustain.stats.predator_count);
     TEST_ASSERT(sustain.food_web.edge_count > 0U);
     TEST_ASSERT(sustain.stats.total_births > 0ULL);
     TEST_ASSERT(sustain.stats.mean_generation > 0.0f);

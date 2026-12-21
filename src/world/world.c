@@ -103,6 +103,9 @@ static void populate_world_fields(eid_world_t* world, eid_rng_t* rng) {
     world->seasonal_temp_offset = 0.0f;
     world->season_phase = 0.0f;
     world->day_phase = 0.25f;
+    world->oxygen = 0.21f;
+    world->co2 = 0.04f;
+    world->rainfall = 1.0f;
 
     for (uint32_t y = 0; y < gh; ++y) {
         float ny = (gh > 1U) ? ((float)y / (float)gh) : 0.5f;
@@ -120,9 +123,15 @@ static void populate_world_fields(eid_world_t* world, eid_rng_t* rng) {
             world->temperature[idx] = world->config.temperature_base + lat_temp - (elev - 0.5f) * 14.0f;
             float noise = rng ? eid_rng_range_f32(rng, 0.4f, 1.1f) : 1.0f;
             float fertility = 0.35f + 0.65f * moist;
-            world->nutrients[idx] = clamp_f32(base_n * 0.5f * fertility * noise, 0.0f, max_n);
+            world->nutrients[idx] = (elev >= 0.26f)
+                                      ? clamp_f32(base_n * 0.5f * fertility * noise, 0.0f, max_n)
+                                      : 0.0f;
+            world->plankton[idx] = (elev < 0.34f)
+                                     ? clamp_f32(base_n * 0.65f * noise, 0.0f, max_n)
+                                     : 0.0f;
             world->toxicity[idx] = 0.0f;
             world->pheromone[idx] = 0.0f;
+            world->alarm_pheromone[idx] = 0.0f;
             world->carrion[idx] = 0.0f;
         }
     }
@@ -183,10 +192,13 @@ eid_status_t eid_world_init(eid_world_t* world, const eid_world_config_t* config
     world->toxicity = (float*)calloc(world->cell_count, sizeof(float));
     world->pheromone = (float*)calloc(world->cell_count, sizeof(float));
     world->carrion = (float*)calloc(world->cell_count, sizeof(float));
+    world->plankton = (float*)calloc(world->cell_count, sizeof(float));
+    world->alarm_pheromone = (float*)calloc(world->cell_count, sizeof(float));
     world->elevation = (float*)calloc(world->cell_count, sizeof(float));
     world->moisture = (float*)calloc(world->cell_count, sizeof(float));
     if (!world->nutrients || !world->nutrients_scratch || !world->temperature ||
         !world->toxicity || !world->pheromone || !world->carrion ||
+        !world->plankton || !world->alarm_pheromone ||
         !world->elevation || !world->moisture) {
         eid_world_destroy(world);
         return EID_ERR_OUT_OF_MEMORY;
@@ -204,6 +216,8 @@ void eid_world_destroy(eid_world_t* world) {
     free(world->toxicity);
     free(world->pheromone);
     free(world->carrion);
+    free(world->plankton);
+    free(world->alarm_pheromone);
     free(world->elevation);
     free(world->moisture);
     memset(world, 0, sizeof(*world));
@@ -345,6 +359,49 @@ float eid_world_sample_elevation(const eid_world_t* world, float x, float y) {
     return world->elevation[eid_world_cell_index(world, x, y)];
 }
 
+float eid_world_sample_plankton(const eid_world_t* world, float x, float y) {
+    return world->plankton[eid_world_cell_index(world, x, y)];
+}
+
+eid_vec2_t eid_world_plankton_gradient(const eid_world_t* world, float x, float y) {
+    return sample_field_gradient(world, world->plankton, x, y);
+}
+
+float eid_world_sample_alarm(const eid_world_t* world, float x, float y) {
+    return world->alarm_pheromone[eid_world_cell_index(world, x, y)];
+}
+
+eid_vec2_t eid_world_alarm_gradient(const eid_world_t* world, float x, float y) {
+    return sample_field_gradient(world, world->alarm_pheromone, x, y);
+}
+
+bool eid_world_is_water(const eid_world_t* world, float x, float y) {
+    return eid_world_sample_elevation(world, x, y) < 0.30f;
+}
+
+bool eid_world_is_mountain(const eid_world_t* world, float x, float y) {
+    return eid_world_sample_elevation(world, x, y) > 0.80f;
+}
+
+float eid_world_consume_plankton(eid_world_t* world, float x, float y, float requested) {
+    if (requested <= 0.0f) return 0.0f;
+    uint32_t idx = eid_world_cell_index(world, x, y);
+    float available = world->plankton[idx];
+    float taken = (requested < available) ? requested : available;
+    if (taken < 0.0f) taken = 0.0f;
+    world->plankton[idx] = available - taken;
+    if (world->plankton[idx] < 0.0f) world->plankton[idx] = 0.0f;
+    world->total_plankton -= (double)taken;
+    if (world->total_plankton < 0.0) world->total_plankton = 0.0;
+    return taken;
+}
+
+void eid_world_deposit_alarm(eid_world_t* world, float x, float y, float amount) {
+    if (amount <= 0.0f) return;
+    uint32_t idx = eid_world_cell_index(world, x, y);
+    world->alarm_pheromone[idx] = clamp_f32(world->alarm_pheromone[idx] + amount, 0.0f, 1.0f);
+}
+
 float eid_world_consume_nutrient(eid_world_t* world, float x, float y, float requested) {
     if (requested <= 0.0f) return 0.0f;
     uint32_t idx = eid_world_cell_index(world, x, y);
@@ -450,6 +507,7 @@ void eid_world_update_climate(eid_world_t* world, double elapsed_time) {
     float day_sin = sinf(world->day_phase * EID_WORLD_TWO_PI);
 
     world->seasonal_temp_offset = world->config.seasonal_amplitude * season_sin;
+    world->rainfall = 1.0f + 0.30f * cosf(world->season_phase * EID_WORLD_TWO_PI);
     float day_light = 0.55f + 0.45f * day_sin;
     float season_light = 0.80f + 0.20f * season_sin;
     world->current_light = clamp_f32(day_light * season_light, 0.15f, 1.0f);
@@ -525,6 +583,8 @@ void eid_world_diffuse_nutrients(eid_world_t* world, float dt) {
 void eid_world_update_secondary_fields(eid_world_t* world, float dt) {
     (void)diffuse_field_in_place(world, &world->toxicity, world->config.toxicity_diffusion, world->config.toxicity_decay, 1.0f, dt);
     (void)diffuse_field_in_place(world, &world->pheromone, world->config.pheromone_diffusion, world->config.pheromone_decay, 1.0f, dt);
+    (void)diffuse_field_in_place(world, &world->alarm_pheromone, 4.5f, 0.45f, 1.0f, dt);
+    (void)diffuse_field_in_place(world, &world->plankton, 1.4f, 0.0f, world->config.max_cell_nutrient, dt);
 
     /* Carrion slowly decomposes and mineralizes back into inorganic nutrients! */
     float decay_r = world->config.carrion_decay_rate;
@@ -545,30 +605,52 @@ void eid_world_update_secondary_fields(eid_world_t* world, float dt) {
 void eid_world_regenerate_nutrients(eid_world_t* world, float dt) {
     if (dt <= 0.0f || world->config.regeneration_rate <= 0.0f) return;
     float max_n = world->config.max_cell_nutrient;
-    float r = world->config.regeneration_rate * world->current_light;
+    float co2_boost = clamp_f32(world->co2 / 0.04f, 0.5f, 1.8f);
+    float r = world->config.regeneration_rate * world->current_light * co2_boost;
     double sum = 0.0;
+    double psum = 0.0;
 
     for (uint32_t i = 0; i < world->cell_count; ++i) {
-        float n = world->nutrients[i];
-        float fertility = 0.40f + 0.85f * world->moisture[i];
-        float headroom = (max_n > 0.0f) ? (1.0f - n / max_n) : 0.0f;
-        float growth = r * fertility * headroom * (n + 0.30f) * dt;
-        float next = clamp_f32(n + growth, 0.0f, max_n);
-        world->nutrients[i] = next;
-        sum += (double)next;
+        float elev = world->elevation[i];
+        /* Terrestrial flora on land */
+        if (elev >= 0.26f) {
+            float n = world->nutrients[i];
+            float fertility = (0.40f + 0.85f * world->moisture[i]) * world->rainfall;
+            float headroom = (max_n > 0.0f) ? (1.0f - n / max_n) : 0.0f;
+            float growth = r * fertility * headroom * (n + 0.30f) * dt;
+            world->nutrients[i] = clamp_f32(n + growth, 0.0f, max_n);
+        } else {
+            world->nutrients[i] *= expf(-0.08f * dt);
+        }
+        sum += (double)world->nutrients[i];
+
+        /* Aquatic phytoplankton in water basins */
+        if (elev < 0.34f) {
+            float p = world->plankton[i];
+            float headroom = (max_n > 0.0f) ? (1.0f - p / max_n) : 0.0f;
+            float pgrowth = r * 1.15f * headroom * (p + 0.35f) * dt;
+            world->plankton[i] = clamp_f32(p + pgrowth, 0.0f, max_n);
+        } else {
+            world->plankton[i] *= expf(-0.15f * dt);
+        }
+        psum += (double)world->plankton[i];
     }
     world->total_nutrients = sum;
+    world->total_plankton = psum;
 }
 
 double eid_world_recompute_total_nutrients(eid_world_t* world) {
     double sum = 0.0;
     double csum = 0.0;
+    double psum = 0.0;
     for (uint32_t i = 0; i < world->cell_count; ++i) {
         sum += (double)world->nutrients[i];
         csum += (double)world->carrion[i];
+        psum += (double)world->plankton[i];
     }
     world->total_nutrients = sum;
     world->total_carrion = csum;
+    world->total_plankton = psum;
     return sum;
 }
 
@@ -580,6 +662,7 @@ uint64_t eid_world_hash(const eid_world_t* world, uint64_t hash) {
         hash = eid_hash_f32(hash, world->toxicity[i]);
         hash = eid_hash_f32(hash, world->pheromone[i]);
         hash = eid_hash_f32(hash, world->carrion[i]);
+        hash = eid_hash_f32(hash, world->plankton[i]);
     }
     return hash;
 }

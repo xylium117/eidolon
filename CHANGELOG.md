@@ -5,6 +5,20 @@ All notable changes to **Eidolon** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-21
+
+### Added — Planetary Biosphere, 4-Stage Lifecycle, Persistent Family Tree & Eltonian Balance
+- **29-Gene Genome & 4-Stage Biological Lifecycle** (`eidolon/genetics/genome.h`, `eidolon/organism/organism.h`):
+  - Added `EID_GENE_AQUATIC`, `EID_GENE_VENOM`, and `EID_GENE_PARENTAL_CARE`.
+  - Added `eid_life_stage_t` (`Embryo`, `Juvenile`, `Adult`, `Elder`) with stationary hatching, juvenile growth, adult reproduction, and elder senescence.
+- **Planetary World & Biogeochemical Cycles** (`eidolon/world/world.h`, `src/world/world.c`):
+  - Added aquatic **Phytoplankton** blooms in water basins, fast-decaying **Alarm Pheromone**, and global **O₂ / CO₂** photosynthesis–respiration coupling + seasonal **Rainfall**.
+  - Added physical **Mountain Ridges** (impassable deflection barriers) and **Aquatic vs. Terrestrial** habitat specialization.
+- **Self-Balancing Eltonian Pyramid, Herding & Parental Care** (`src/core/simulation.c`, `src/ecology/disturbances.c`):
+  - Added Lindeman trophic tax on carnivores (`1.35x` basal metabolism), 6.0s hunting cooldown, forward predator vision cones, social grazer herding, low-density prey refuge, and adult-to-juvenile nursing (`parental_care`).
+- **Persistent Dead-Organism Inspector & Family Tree** (`src/ui/gui_app.cpp`):
+  - Selecting an organism now keeps both the **Inspector** and **Family Tree (Pedigree)** open after death via `selected_org_id`, displaying `[DECEASED]`, birth/death ticks, lived duration, cause of death, and clickable living offspring.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added — Self-Sustaining Multi-Species Food Web, Symbiosis & Parasitism
@@ -46,6 +60,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Right Organism Inspector panel (lineage, age, energy bar, all 18 normalized genes histogram & table).
   - Bottom Evolution Analytics panel (live rolling plots for Population, Nutrients, Mean Generation, and Genetic Variance).
 - **Local vcpkg Dependencies Installed**: `glfw3`, `glad`, `imgui[core,glfw-binding,opengl3-binding]`, `sqlite3`.
+
+## [2.0.0] - 2026-12-21
+
+### Added — Planetary Biosphere, 4-Stage Lifecycle, Persistent Family Tree & Eltonian Balance
+- **29-Gene Genome & 4-Stage Biological Lifecycle** (`eidolon/genetics/genome.h`, `eidolon/organism/organism.h`):
+  - Added `EID_GENE_AQUATIC`, `EID_GENE_VENOM`, and `EID_GENE_PARENTAL_CARE`.
+  - Added `eid_life_stage_t` (`Embryo`, `Juvenile`, `Adult`, `Elder`) with stationary hatching, juvenile growth, adult reproduction, and elder senescence.
+- **Planetary World & Biogeochemical Cycles** (`eidolon/world/world.h`, `src/world/world.c`):
+  - Added aquatic **Phytoplankton** blooms in water basins, fast-decaying **Alarm Pheromone**, and global **O₂ / CO₂** photosynthesis–respiration coupling + seasonal **Rainfall**.
+  - Added physical **Mountain Ridges** (impassable deflection barriers) and **Aquatic vs. Terrestrial** habitat specialization.
+- **Self-Balancing Eltonian Pyramid, Herding & Parental Care** (`src/core/simulation.c`, `src/ecology/disturbances.c`):
+  - Added Lindeman trophic tax on carnivores (`1.35x` basal metabolism), 6.0s hunting cooldown, forward predator vision cones, social grazer herding, low-density prey refuge, and adult-to-juvenile nursing (`parental_care`).
+- **Persistent Dead-Organism Inspector & Family Tree** (`src/ui/gui_app.cpp`):
+  - Selecting an organism now keeps both the **Inspector** and **Family Tree (Pedigree)** open after death via `selected_org_id`, displaying `[DECEASED]`, birth/death ticks, lived duration, cause of death, and clickable living offspring.
 
 ## [1.3.0] - 2026-12-21
 

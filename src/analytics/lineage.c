@@ -52,6 +52,9 @@ void eid_lineage_record_birth(
         e->armor = genome->genes[EID_GENE_ARMOR];
         e->body_size = genome->genes[EID_GENE_BODY_SIZE];
         e->max_speed = genome->genes[EID_GENE_MAX_SPEED];
+        e->lifespan_gene = genome->genes[EID_GENE_LIFESPAN];
+        e->optimal_temp = genome->genes[EID_GENE_OPTIMAL_TEMP];
+        e->aquatic = genome->genes[EID_GENE_AQUATIC];
     }
     log->total_recorded += 1ULL;
 }

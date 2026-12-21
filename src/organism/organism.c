@@ -15,6 +15,16 @@
         }                                                       \
     } while (0)
 
+const char* eid_life_stage_str(uint8_t stage) {
+    switch (stage) {
+        case EID_STAGE_EMBRYO: return "Embryo";
+        case EID_STAGE_JUVENILE: return "Juvenile";
+        case EID_STAGE_ADULT: return "Adult";
+        case EID_STAGE_ELDER: return "Elder";
+        default: return "Unknown";
+    }
+}
+
 eid_status_t eid_organism_store_init(eid_organism_store_t* store, uint32_t capacity) {
     if (!store || capacity == 0U || capacity == EIDOLON_INVALID_INDEX) {
         return EID_ERR_INVALID_ARG;
@@ -54,6 +64,7 @@ eid_status_t eid_organism_store_init(eid_organism_store_t* store, uint32_t capac
     EID_ALLOC_ARRAY(store, lifetime_food, float, capacity);
     EID_ALLOC_ARRAY(store, offspring_count, uint32_t, capacity);
     EID_ALLOC_ARRAY(store, behaviour, uint8_t, capacity);
+    EID_ALLOC_ARRAY(store, life_stage, uint8_t, capacity);
 
     EID_ALLOC_ARRAY(store, infected, uint8_t, capacity);
     EID_ALLOC_ARRAY(store, pathogen_antigen, float, capacity);
@@ -107,6 +118,7 @@ void eid_organism_store_destroy(eid_organism_store_t* store) {
     free(store->lifetime_food);
     free(store->offspring_count);
     free(store->behaviour);
+    free(store->life_stage);
 
     free(store->infected);
     free(store->pathogen_antigen);
@@ -214,6 +226,7 @@ eid_handle_t eid_organism_spawn(eid_organism_store_t* store, const eid_spawn_par
     store->lifetime_food[i] = 0.0f;
     store->offspring_count[i] = 0U;
     store->behaviour[i] = (uint8_t)EID_BEHAV_WANDER;
+    store->life_stage[i] = (uint8_t)((params->generation > 0U) ? EID_STAGE_EMBRYO : EID_STAGE_ADULT);
 
     store->infected[i] = 0U;
     store->pathogen_antigen[i] = 0.0f;
@@ -251,6 +264,7 @@ uint64_t eid_organism_store_hash(const eid_organism_store_t* store, uint64_t has
         hash = eid_hash_f32(hash, store->growth_stage[i]);
         hash = eid_hash_f32(hash, store->age[i]);
         hash = eid_hash_u32(hash, store->infected[i]);
+        hash = eid_hash_u32(hash, store->life_stage[i]);
         hash = eid_hash_u32(hash, store->offspring_count[i]);
         for (int g = 0; g < EID_GENE_COUNT; ++g) {
             hash = eid_hash_f32(hash, store->genomes[i].genes[g]);

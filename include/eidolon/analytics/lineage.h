@@ -32,6 +32,9 @@ typedef struct eid_lineage_entry {
     float armor;
     float body_size;
     float max_speed;
+    float lifespan_gene;
+    float optimal_temp;
+    float aquatic;
 } eid_lineage_entry_t;
 
 /**

@@ -36,6 +36,9 @@ typedef enum eid_gene_id {
     EID_GENE_GROWTH_RATE,           /* Juvenile-to-adult growth investment [0.2, 1.0] */
     EID_GENE_SYMBIOSIS,             /* Mutualistic cleaner/pollinator trait [0, 1] */
     EID_GENE_PARASITISM,            /* Non-lethal energy-siphoning parasite trait [0, 1] */
+    EID_GENE_AQUATIC,               /* <0.5 terrestrial, >=0.5 aquatic swimmer [0, 1] */
+    EID_GENE_VENOM,                 /* Toxic bite / deterrence [0, 1] */
+    EID_GENE_PARENTAL_CARE,         /* Nursing & juvenile energy investment [0, 1] */
     EID_GENE_COUNT
 } eid_gene_id_t;
 

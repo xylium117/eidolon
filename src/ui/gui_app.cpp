@@ -51,6 +51,7 @@ layout(binding = 2) uniform sampler2D u_pheromone_tex;
 layout(binding = 3) uniform sampler2D u_temperature_tex;
 layout(binding = 4) uniform sampler2D u_carrion_tex;
 layout(binding = 5) uniform sampler2D u_elevation_tex;
+layout(binding = 6) uniform sampler2D u_plankton_tex;
 
 uniform float u_nutrient_scale;
 uniform float u_nutrient_w;
@@ -96,6 +97,7 @@ void main() {
     float tp = clamp((texture(u_temperature_tex, v_uv).r - 4.0) / 32.0, 0.0, 1.0);
     float cr = clamp(texture(u_carrion_tex, v_uv).r / max(u_nutrient_scale * 0.45, 1e-4), 0.0, 1.0);
     float el = clamp(texture(u_elevation_tex, v_uv).r, 0.0, 1.0);
+    float pl = clamp(texture(u_plankton_tex, v_uv).r / max(u_nutrient_scale, 1e-4), 0.0, 1.0);
 
     // Procedural biome base: water basins (caustics) -> fertile plains -> alpine ridges
     float water_mask = 1.0 - smoothstep(0.20, 0.32, el);
@@ -114,7 +116,8 @@ void main() {
     terrain += vec3(0.045, 0.062, 0.074) * smoothstep(0.04, 0.0, contour);
 
     vec3 flora = nutrient_palette(n) * (0.85 + 0.30 * flora_tex);
-    vec3 col = mix(terrain, flora, clamp(u_nutrient_w, 0.0, 1.0) * (0.45 + 0.50 * n));
+    vec3 col = mix(terrain, flora, clamp(u_nutrient_w, 0.0, 1.0) * (0.45 + 0.50 * n) * (1.0 - water_mask * 0.7));
+    col += vec3(0.08, 0.62, 0.56) * pl * water_mask * clamp(u_nutrient_w, 0.0, 1.0) * 0.85;
 
     // Decaying carrion amber clusters
     float cr_speck = smoothstep(0.35, 0.85, vnoise(v_uv * 64.0 + vec2(u_time * 0.08)));
@@ -566,15 +569,15 @@ void draw_mutation_tree_window(
 
 void draw_family_pedigree(
     eid_simulation_t* sim,
-    eid_handle_t& selected
+    eid_handle_t& selected,
+    uint64_t& selected_org_id
 ) {
-    if (!eid_entity_pool_is_valid(&sim->organisms.pool, selected)) {
+    if (selected_org_id == 0ULL) {
         ImGui::TextDisabled("Select an organism to view its diploid Family Tree.");
         return;
     }
 
-    uint64_t self_id = sim->organisms.id[selected.index];
-    const eid_lineage_entry_t* self_e = eid_lineage_find(&sim->lineage, self_id);
+    const eid_lineage_entry_t* self_e = eid_lineage_find(&sim->lineage, selected_org_id);
     if (!self_e) {
         ImGui::TextDisabled("Lineage record unavailable.");
         return;
@@ -583,7 +586,7 @@ void draw_family_pedigree(
     const eid_lineage_entry_t* pa = eid_lineage_find(&sim->lineage, self_e->parent_a_id);
     const eid_lineage_entry_t* pb = eid_lineage_find(&sim->lineage, self_e->parent_b_id);
     const eid_lineage_entry_t* children[6] = {nullptr};
-    uint32_t n_child = eid_lineage_find_children(&sim->lineage, self_id, children, 6U);
+    uint32_t n_child = eid_lineage_find_children(&sim->lineage, selected_org_id, children, 6U);
 
     ImVec2 avail = ImGui::GetContentRegionAvail();
     float h = 155.0f;
@@ -611,13 +614,16 @@ void draw_family_pedigree(
                 ImGui::Text("Status: %s", eid_death_cause_str(e->death_cause));
                 ImGui::EndTooltip();
 
-                if (clicked && alive && e->id != self_id) {
-                    /* Jump selection to living relative */
-                    for (uint32_t k = 0; k < sim->organisms.high_water; ++k) {
-                        if (sim->organisms.pool.alive[k] && sim->organisms.id[k] == e->id) {
-                            selected.index = k;
-                            selected.generation = sim->organisms.pool.generations[k];
-                            break;
+                if (clicked && e->id != selected_org_id) {
+                    selected_org_id = e->id;
+                    selected = eid_handle_invalid();
+                    if (alive) {
+                        for (uint32_t k = 0; k < sim->organisms.high_water; ++k) {
+                            if (sim->organisms.pool.alive[k] && sim->organisms.id[k] == e->id) {
+                                selected.index = k;
+                                selected.generation = sim->organisms.pool.generations[k];
+                                break;
+                            }
                         }
                     }
                 }
@@ -648,7 +654,7 @@ void draw_family_pedigree(
         draw_node(children[c], pos_c, lbl, false);
     }
 
-    char slbl[24]; std::snprintf(slbl, sizeof(slbl), "#%llu", (unsigned long long)self_id);
+    char slbl[24]; std::snprintf(slbl, sizeof(slbl), "#%llu", (unsigned long long)selected_org_id);
     draw_node(self_e, center, slbl, true);
 }
 
@@ -660,7 +666,8 @@ enum class WorldTool {
     SpawnPredator = 4,
     SpawnScavenger = 5,
     SpawnSymbiont = 6,
-    SpawnParasite = 7
+    SpawnParasite = 7,
+    SpawnAquatic = 8
 };
 
 struct GuiInputState {
@@ -806,6 +813,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     GLuint tex_temp = create_field_texture(gw, gh);
     GLuint tex_carr = create_field_texture(gw, gh);
     GLuint tex_elev = create_field_texture(gw, gh);
+    GLuint tex_plank = create_field_texture(gw, gh);
 
     eid_sqlite_store_t* db_store = nullptr;
     bool db_recording = false;
@@ -825,6 +833,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     WorldTool tool = WorldTool::Inspect;
     float brush_radius = 22.0f;
     eid_handle_t selected = eid_handle_invalid();
+    uint64_t selected_org_id = 0ULL;
     bool follow_selected = false;
     bool show_phylo_tree = true;
     bool show_rel_arcs = true;
@@ -882,7 +891,11 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             if (lmb) {
                 eid_vec2_t wp = eid_camera_screen_to_world(&cam, (float)mx, (float)my);
                 if (tool == WorldTool::Inspect) {
-                    selected = eid_pick_organism(&sim.organisms, wp.x, wp.y, 12.0f / std::max(cam.zoom, 0.25f));
+                    eid_handle_t picked = eid_pick_organism(&sim.organisms, wp.x, wp.y, 12.0f / std::max(cam.zoom, 0.25f));
+                    if (eid_entity_pool_is_valid(&sim.organisms.pool, picked)) {
+                        selected = picked;
+                        selected_org_id = sim.organisms.id[picked.index];
+                    }
                 } else if (tool == WorldTool::PaintFood) {
                     eid_world_paint_nutrient(&sim.world, wp.x, wp.y, brush_radius, 4.0f);
                 } else if (tool == WorldTool::DropToxicity) {
@@ -897,6 +910,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                     (void)eid_simulation_spawn_guild(&sim, wp.x, wp.y, 4);
                 } else if (tool == WorldTool::SpawnParasite) {
                     (void)eid_simulation_spawn_guild(&sim, wp.x, wp.y, 5);
+                } else if (tool == WorldTool::SpawnAquatic) {
+                    (void)eid_simulation_spawn_guild(&sim, wp.x, wp.y, 6);
                 }
             }
         }
@@ -948,6 +963,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.carrion);
         glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, tex_elev);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.elevation);
+        glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, tex_plank);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.plankton);
 
         uint32_t inst_count = eid_render_snapshot_build(&snap, &sim.organisms, sim.stats.tick, (eid_vis_mode_t)vis_mode);
         glBindBuffer(GL_ARRAY_BUFFER, inst_vbo);
@@ -1069,6 +1086,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             hist_herb.clear(); hist_pred.clear(); hist_scav.clear();
             hist_inf.clear(); hist_entropy.clear(); hist_muller.clear();
             selected = eid_handle_invalid();
+            selected_org_id = 0ULL;
             highlight_species_id = 0U;
         }
         ImGui::SliderInt("Ticks/Frame", &ticks_per_frame, 1, 16);
@@ -1085,7 +1103,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::RadioButton("Predator", &t_int, 4); ImGui::SameLine();
         ImGui::RadioButton("Scavenger", &t_int, 5);
         ImGui::RadioButton("Symbiont", &t_int, 6); ImGui::SameLine();
-        ImGui::RadioButton("Parasite", &t_int, 7);
+        ImGui::RadioButton("Parasite", &t_int, 7); ImGui::SameLine();
+        ImGui::RadioButton("Aquatic", &t_int, 8);
         tool = (WorldTool)t_int;
         ImGui::SliderFloat("Brush Radius", &brush_radius, 6.0f, 64.0f);
 
@@ -1168,9 +1187,15 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 ImGui::Text("ID: %llu | Species: #%u | Gen: %u",
                             (unsigned long long)sim.organisms.id[idx],
                             sim.organisms.species_id[idx], sim.organisms.generation[idx]);
-                ImGui::Text("Behaviour: %s | Age: %.1fs | %s",
-                            behaviour_name(sim.organisms.behaviour[idx]), sim.organisms.age[idx],
+                ImGui::Text("Stage: %s | %s | %s",
+                            eid_life_stage_str(sim.organisms.life_stage[idx]),
+                            behaviour_name(sim.organisms.behaviour[idx]),
                             sim.organisms.infected[idx] ? "INFECTED" : "Healthy");
+                ImGui::Text("Born: t=%llu | Age: %.1fs / %.0fs | %s",
+                            (unsigned long long)sim.organisms.birth_tick[idx],
+                            sim.organisms.age[idx],
+                            sim.organisms.genomes[idx].genes[EID_GENE_LIFESPAN],
+                            sim.organisms.genomes[idx].genes[EID_GENE_AQUATIC] >= 0.50f ? "Aquatic" : "Terrestrial");
                 ImGui::Text("Growth: %.0f%% | Gut: %.2f | Armor: %.2f",
                             sim.organisms.growth_stage[idx] * 100.0f,
                             sim.organisms.gut_food[idx],
@@ -1179,19 +1204,40 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 ImGui::ProgressBar(e_frac, ImVec2(-1, 0), "Energy");
                 ImGui::ProgressBar(sim.organisms.health[idx], ImVec2(-1, 0), "Health");
 
-                if (ImGui::TreeNode("Diploid Phenotype (24 Genes)")) {
+                if (ImGui::TreeNode("Diploid Phenotype (29 Genes)")) {
                     for (int g = 0; g < EID_GENE_COUNT; ++g) {
                         const eid_gene_spec_t* sp = eid_gene_spec_get((eid_gene_id_t)g);
                         ImGui::Text("%-20s %.3f", sp->name, sim.organisms.genomes[idx].genes[g]);
                     }
                     ImGui::TreePop();
                 }
+            } else if (selected_org_id != 0ULL) {
+                const eid_lineage_entry_t* dead_e = eid_lineage_find(&sim.lineage, selected_org_id);
+                if (dead_e) {
+                    ImGui::TextColored(ImVec4(0.96f, 0.35f, 0.42f, 1.0f),
+                                       "[DECEASED] Org #%llu (Species #%u, Gen %u)",
+                                       (unsigned long long)dead_e->id, dead_e->species_id, dead_e->generation);
+                    uint64_t lived_ticks = (dead_e->death_tick >= dead_e->birth_tick)
+                                               ? (dead_e->death_tick - dead_e->birth_tick)
+                                               : 0ULL;
+                    ImGui::Text("Born: t=%llu | Died: t=%llu (%llu ticks)",
+                                (unsigned long long)dead_e->birth_tick,
+                                (unsigned long long)dead_e->death_tick,
+                                (unsigned long long)lived_ticks);
+                    ImGui::Text("Cause of Death: %s", eid_death_cause_str(dead_e->death_cause));
+                    ImGui::Text("Habitat: %s | OptT: %.1fC | Size: %.2f | Armor: %.2f",
+                                dead_e->aquatic >= 0.50f ? "Aquatic" : "Terrestrial",
+                                dead_e->optimal_temp, dead_e->body_size, dead_e->armor);
+                } else {
+                    ImGui::TextDisabled("Organism #%llu record rotated out of lineage buffer.",
+                                        (unsigned long long)selected_org_id);
+                }
             } else {
                 ImGui::TextDisabled("Click an organism (Inspect mode) to inspect & trace family.");
             }
         }
         if (ImGui::CollapsingHeader("Family Tree (Pedigree)", ImGuiTreeNodeFlags_DefaultOpen)) {
-            draw_family_pedigree(&sim, selected);
+            draw_family_pedigree(&sim, selected, selected_org_id);
         }
         ImGui::End();
 
@@ -1200,12 +1246,12 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::SetNextWindowSize(ImVec2((float)fb_w - 24.0f, 212.0f), ImGuiCond_FirstUseEver);
         ImGui::Begin("Scientific Figures & Biosphere Analytics");
         ImGui::Text(
-            "Tick: %llu | Pop: %u (H:%u P:%u S:%u Sym:%u Par:%u Inf:%u) | Species: %u | Sex: %llu/%llu | Light: %.0f%% | FPS: %.1f",
+            "Tick: %llu | Pop: %u (H:%u P:%u S:%u Sym:%u Par:%u Inf:%u) | Sp: %u | O2:%.1f%% CO2:%.2f%% | Light:%.0f%% | FPS:%.1f",
             (unsigned long long)sim.stats.tick,
             sim.stats.population, sim.stats.herbivore_count, sim.stats.predator_count,
             sim.stats.scavenger_count, sim.stats.symbiont_count, sim.stats.parasite_count,
             sim.stats.infected_count, sim.stats.active_species,
-            (unsigned long long)sim.stats.sexual_births, (unsigned long long)sim.stats.total_births,
+            sim.stats.oxygen * 100.0f, sim.stats.co2 * 100.0f,
             sim.stats.current_light * 100.0f, ImGui::GetIO().Framerate
         );
 
@@ -1442,6 +1488,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     glDeleteTextures(1, &tex_temp);
     glDeleteTextures(1, &tex_carr);
     glDeleteTextures(1, &tex_elev);
+    glDeleteTextures(1, &tex_plank);
     glDeleteBuffers(1, &inst_vbo);
     glDeleteBuffers(1, &quad_vbo);
     glDeleteVertexArrays(1, &org_vao);

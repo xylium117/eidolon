@@ -11,6 +11,15 @@
 extern "C" {
 #endif
 
+typedef enum eid_life_stage {
+    EID_STAGE_EMBRYO = 0,
+    EID_STAGE_JUVENILE = 1,
+    EID_STAGE_ADULT = 2,
+    EID_STAGE_ELDER = 3
+} eid_life_stage_t;
+
+const char* eid_life_stage_str(uint8_t stage);
+
 /**
  * Structure-of-Arrays (SoA) storage for autonomous organisms.
  * Includes diploid genetics, ontogeny (juvenile->adult), digestion gut,
@@ -53,6 +62,7 @@ typedef struct eid_organism_store {
     float* lifetime_food;
     uint32_t* offspring_count;
     uint8_t* behaviour;
+    uint8_t* life_stage;
 
     /* Red Queen pathogen & immunity state */
     uint8_t* infected;

@@ -43,15 +43,21 @@ typedef struct eid_world {
     float* toxicity;            /* Environmental toxicity field [0, 1] */
     float* pheromone;           /* Chemical signalling pheromone field [0, 1] */
     float* carrion;             /* Decaying carcass biomass field [0, max_cell_nutrient] */
-    float* elevation;           /* Procedural fBM terrain height [0, 1] (<0.22 = water, >0.82 = ridge) */
+    float* plankton;            /* Aquatic phytoplankton in water basins [0, max_cell_nutrient] */
+    float* alarm_pheromone;     /* Fast-decaying danger alarm signal [0, 1] */
+    float* elevation;           /* Procedural fBM terrain height [0, 1] (<0.30 = water, >0.80 = ridge) */
     float* moisture;            /* Biome moisture [0, 1] driving photosynthesis */
     float current_light;        /* Global photosynthetic sunlight [0.15, 1.0] (day/night + season) */
     float seasonal_temp_offset; /* Current seasonal temperature delta (deg C) */
     float season_phase;         /* [0, 1) position in year */
     float day_phase;            /* [0, 1) position in day */
+    float oxygen;               /* Atmospheric O2 fraction (nominal 0.21) */
+    float co2;                  /* Atmospheric CO2 fraction (nominal 0.04) */
+    float rainfall;             /* Seasonal precipitation multiplier [0.65, 1.35] */
     uint32_t last_substeps;     /* Substeps used in last diffusion update */
     double total_nutrients;     /* Cached sum of nutrient field */
     double total_carrion;       /* Cached sum of carrion field */
+    double total_plankton;      /* Cached sum of plankton field */
 } eid_world_t;
 
 eid_world_config_t eid_world_config_default(void);
@@ -71,14 +77,22 @@ float eid_world_sample_pheromone(const eid_world_t* world, float x, float y);
 eid_vec2_t eid_world_pheromone_gradient(const eid_world_t* world, float x, float y);
 float eid_world_sample_carrion(const eid_world_t* world, float x, float y);
 eid_vec2_t eid_world_carrion_gradient(const eid_world_t* world, float x, float y);
+float eid_world_sample_plankton(const eid_world_t* world, float x, float y);
+eid_vec2_t eid_world_plankton_gradient(const eid_world_t* world, float x, float y);
+float eid_world_sample_alarm(const eid_world_t* world, float x, float y);
+eid_vec2_t eid_world_alarm_gradient(const eid_world_t* world, float x, float y);
 float eid_world_sample_elevation(const eid_world_t* world, float x, float y);
+bool eid_world_is_water(const eid_world_t* world, float x, float y);
+bool eid_world_is_mountain(const eid_world_t* world, float x, float y);
 
 float eid_world_consume_nutrient(eid_world_t* world, float x, float y, float requested);
+float eid_world_consume_plankton(eid_world_t* world, float x, float y, float requested);
 float eid_world_consume_carrion(eid_world_t* world, float x, float y, float requested);
 void eid_world_deposit_nutrient(eid_world_t* world, float x, float y, float amount);
 void eid_world_deposit_carrion(eid_world_t* world, float x, float y, float amount);
 void eid_world_deposit_toxicity(eid_world_t* world, float x, float y, float amount);
 void eid_world_deposit_pheromone(eid_world_t* world, float x, float y, float amount);
+void eid_world_deposit_alarm(eid_world_t* world, float x, float y, float amount);
 
 void eid_world_paint_nutrient(eid_world_t* world, float x, float y, float radius, float amount);
 void eid_world_paint_toxicity(eid_world_t* world, float x, float y, float radius, float amount);

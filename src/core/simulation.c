@@ -106,11 +106,13 @@ eid_handle_t eid_simulation_spawn_guild(
         g.genes[EID_GENE_AGGRESSION] = eid_rng_range_f32(&sim->rng.init, 0.70f, 0.95f);
         g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 1.35f, 1.90f);
         g.genes[EID_GENE_MAX_SPEED] = eid_rng_range_f32(&sim->rng.init, 40.0f, 62.0f);
-        g.genes[EID_GENE_REPRO_THRESHOLD] = eid_rng_range_f32(&sim->rng.init, 130.0f, 175.0f);
+        g.genes[EID_GENE_REPRO_THRESHOLD] = eid_rng_range_f32(&sim->rng.init, 145.0f, 190.0f);
         g.genes[EID_GENE_DETRITIVORY] = eid_rng_range_f32(&sim->rng.init, 0.05f, 0.20f);
         g.genes[EID_GENE_ARMOR] = eid_rng_range_f32(&sim->rng.init, 0.10f, 0.30f);
         g.genes[EID_GENE_SYMBIOSIS] = 0.05f;
         g.genes[EID_GENE_PARASITISM] = 0.05f;
+        g.genes[EID_GENE_AQUATIC] = 0.15f;
+        g.genes[EID_GENE_VENOM] = eid_rng_range_f32(&sim->rng.init, 0.30f, 0.70f);
     } else if (guild == 2) {
         /* Detritivore / Scavenger */
         g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.10f, 0.30f);
@@ -120,6 +122,7 @@ eid_handle_t eid_simulation_spawn_guild(
         g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 0.75f, 1.25f);
         g.genes[EID_GENE_SYMBIOSIS] = 0.10f;
         g.genes[EID_GENE_PARASITISM] = 0.05f;
+        g.genes[EID_GENE_AQUATIC] = 0.15f;
     } else if (guild == 3) {
         /* Armored Temperate/Warm Grazer */
         g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.02f, 0.15f);
@@ -129,6 +132,8 @@ eid_handle_t eid_simulation_spawn_guild(
         g.genes[EID_GENE_DETRITIVORY] = eid_rng_range_f32(&sim->rng.init, 0.05f, 0.20f);
         g.genes[EID_GENE_SYMBIOSIS] = 0.15f;
         g.genes[EID_GENE_PARASITISM] = 0.05f;
+        g.genes[EID_GENE_AQUATIC] = 0.15f;
+        g.genes[EID_GENE_PARENTAL_CARE] = eid_rng_range_f32(&sim->rng.init, 0.50f, 0.85f);
     } else if (guild == 4) {
         /* Mutualistic Symbiont Cleaner & Pollinator */
         g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.04f, 0.18f);
@@ -137,6 +142,7 @@ eid_handle_t eid_simulation_spawn_guild(
         g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 0.58f, 0.85f);
         g.genes[EID_GENE_METABOLIC_EFFICIENCY] = eid_rng_range_f32(&sim->rng.init, 1.20f, 1.70f);
         g.genes[EID_GENE_PARASITISM] = 0.02f;
+        g.genes[EID_GENE_AQUATIC] = 0.15f;
     } else if (guild == 5) {
         /* Macro-Parasite */
         g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.12f, 0.32f);
@@ -145,16 +151,28 @@ eid_handle_t eid_simulation_spawn_guild(
         g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 0.55f, 0.80f);
         g.genes[EID_GENE_MAX_SPEED] = eid_rng_range_f32(&sim->rng.init, 36.0f, 56.0f);
         g.genes[EID_GENE_SYMBIOSIS] = 0.02f;
+        g.genes[EID_GENE_AQUATIC] = 0.15f;
+    } else if (guild == 6) {
+        /* Aquatic Plankton Swimmer */
+        g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.02f, 0.15f);
+        g.genes[EID_GENE_AQUATIC] = eid_rng_range_f32(&sim->rng.init, 0.72f, 0.96f);
+        g.genes[EID_GENE_SOCIAL_ATTRACTION] = eid_rng_range_f32(&sim->rng.init, 0.55f, 0.90f);
+        g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 0.65f, 1.10f);
+        g.genes[EID_GENE_MAX_SPEED] = eid_rng_range_f32(&sim->rng.init, 30.0f, 50.0f);
+        g.genes[EID_GENE_SYMBIOSIS] = 0.12f;
+        g.genes[EID_GENE_PARASITISM] = 0.04f;
     } else {
-        /* Agile Camouflaged Grazer */
+        /* Agile Camouflaged Herding Grazer */
         g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.02f, 0.16f);
         g.genes[EID_GENE_CAMOUFLAGE] = eid_rng_range_f32(&sim->rng.init, 0.45f, 0.85f);
         g.genes[EID_GENE_FEAR_RESPONSE] = eid_rng_range_f32(&sim->rng.init, 0.65f, 0.95f);
+        g.genes[EID_GENE_SOCIAL_ATTRACTION] = eid_rng_range_f32(&sim->rng.init, 0.55f, 0.85f);
         g.genes[EID_GENE_MAX_SPEED] = eid_rng_range_f32(&sim->rng.init, 32.0f, 52.0f);
         g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 0.70f, 1.05f);
         g.genes[EID_GENE_DETRITIVORY] = eid_rng_range_f32(&sim->rng.init, 0.05f, 0.20f);
         g.genes[EID_GENE_SYMBIOSIS] = 0.15f;
         g.genes[EID_GENE_PARASITISM] = 0.05f;
+        g.genes[EID_GENE_AQUATIC] = 0.15f;
     }
     eid_genome_clamp(&g);
 
@@ -207,6 +225,7 @@ static void spawn_initial_population(eid_simulation_t* sim) {
     uint32_t scav_n = total / 7U;
     uint32_t sym_n  = total / 7U;
     uint32_t par_n  = total / 9U;
+    uint32_t aqua_n = total / 6U;
 
     for (uint32_t i = 0; i < total; ++i) {
         float x = eid_rng_range_f32(&sim->rng.init, 0.0f, sim->world.config.width);
@@ -220,6 +239,8 @@ static void spawn_initial_population(eid_simulation_t* sim) {
             guild = 4; /* Mutualistic Symbiont */
         } else if (i < pred_n + scav_n + sym_n + par_n) {
             guild = 5; /* Macro-Parasite */
+        } else if (i < pred_n + scav_n + sym_n + par_n + aqua_n) {
+            guild = 6; /* Aquatic Plankton Swimmer */
         } else if ((i & 1U) == 0U) {
             y = eid_rng_range_f32(&sim->rng.init, sim->world.config.height * 0.28f, sim->world.config.height * 0.72f);
             guild = 3; /* Armored Grazer */
@@ -290,6 +311,9 @@ static void collect_statistics(eid_simulation_t* sim) {
     sim->stats.total_world_carrion = sim->world.total_carrion;
     sim->stats.current_light = sim->world.current_light;
     sim->stats.seasonal_temp_offset = sim->world.seasonal_temp_offset;
+    sim->stats.oxygen = sim->world.oxygen;
+    sim->stats.co2 = sim->world.co2;
+    sim->stats.rainfall = sim->world.rainfall;
 
     if (alive > 0U) {
         double inv = 1.0 / (double)alive;
@@ -477,23 +501,39 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
         float my_mass = org->mass[i];
         float my_pref = org->genomes[i].genes[EID_GENE_FOOD_PREFERENCE];
         float my_det = org->genomes[i].genes[EID_GENE_DETRITIVORY];
+        bool is_aquatic = (org->genomes[i].genes[EID_GENE_AQUATIC] >= 0.50f);
 
-        /* Thermal Performance Curve modulates movement speed & agility! */
+        /* Embryos stay stationary while hatching */
+        if (org->life_stage[i] == (uint8_t)EID_STAGE_EMBRYO) {
+            sim->next_pos_x[i] = px;
+            sim->next_pos_y[i] = py;
+            sim->next_vel_x[i] = 0.0f;
+            sim->next_vel_y[i] = 0.0f;
+            continue;
+        }
+
+        /* Thermal Performance Curve + Habitat (Aquatic vs Terrestrial) speed modulation */
         float local_temp = eid_world_sample_temperature(&sim->world, px, py);
         float tpc = thermal_performance(
             local_temp,
             org->genomes[i].genes[EID_GENE_OPTIMAL_TEMP],
             org->genomes[i].genes[EID_GENE_TEMP_TOLERANCE]
         );
+        bool in_water = eid_world_is_water(&sim->world, px, py);
+        float habitat_mul = (is_aquatic == in_water) ? 1.0f : (is_aquatic ? 0.35f : 0.45f);
+        float elder_mul = (org->life_stage[i] == (uint8_t)EID_STAGE_ELDER) ? 0.75f : 1.0f;
 
-        float food = eid_world_sample_nutrient(&sim->world, px, py);
-        eid_vec2_t food_grad = eid_world_nutrient_gradient(&sim->world, px, py);
+        float food = is_aquatic ? eid_world_sample_plankton(&sim->world, px, py)
+                                : eid_world_sample_nutrient(&sim->world, px, py);
+        eid_vec2_t food_grad = is_aquatic ? eid_world_plankton_gradient(&sim->world, px, py)
+                                          : eid_world_nutrient_gradient(&sim->world, px, py);
         if (my_det >= 0.50f) {
-            /* Scavengers track carrion smell preferentially! */
             eid_vec2_t cg = eid_world_carrion_gradient(&sim->world, px, py);
             food_grad.x = food_grad.x * 0.35f + cg.x * 1.8f;
             food_grad.y = food_grad.y * 0.35f + cg.y * 1.8f;
         }
+        eid_vec2_t alarm_grad = eid_world_alarm_gradient(&sim->world, px, py);
+        float alarm_here = eid_world_sample_alarm(&sim->world, px, py);
         eid_vec2_t pher_grad = pheromones_on
                                    ? eid_world_pheromone_gradient(&sim->world, px, py)
                                    : eid_vec2_make(0.0f, 0.0f);
@@ -502,13 +542,18 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
         org->sensed_grad_x[i] = food_grad.x;
         org->sensed_grad_y[i] = food_grad.y;
 
-        float threat_urgency = 0.0f;
-        eid_vec2_t threat_dir = eid_vec2_make(0.0f, 0.0f);
+        float threat_urgency = alarm_here * 0.5f;
+        eid_vec2_t threat_dir = eid_vec2_make(-alarm_grad.x, -alarm_grad.y);
         float prey_opp = 0.0f;
         eid_vec2_t prey_dir = eid_vec2_make(0.0f, 0.0f);
         uint32_t best_prey = EIDOLON_INVALID_INDEX;
+        eid_vec2_t herd_vec = eid_vec2_make(0.0f, 0.0f);
+        uint32_t herd_count = 0U;
 
-        if (predation_on && sense_r > 1.0f) {
+        float fwd_x = cosf(org->orientation[i]);
+        float fwd_y = sinf(org->orientation[i]);
+
+        if (sense_r > 1.0f) {
             uint32_t n_found = eid_spatial_grid_query_radius(
                 &sim->spatial_grid, &sim->world, org,
                 px, py, sense_r, i, neighbours, 24U
@@ -527,29 +572,37 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
                     eid_vec2_make(org->pos_x[j], org->pos_y[j])
                 );
                 float d2 = delta.x * delta.x + delta.y * delta.y;
+                float dist = sqrtf(d2 + 1e-6f);
+
+                /* Herding / Schooling cohesion for social grazers */
+                if (my_pref < 0.45f && org->species_id[j] == org->species_id[i] &&
+                    org->genomes[i].genes[EID_GENE_SOCIAL_ATTRACTION] > 0.35f) {
+                    herd_vec.x += delta.x / dist;
+                    herd_vec.y += delta.y / dist;
+                    herd_count += 1U;
+                }
 
                 /* Threat: larger carnivore */
-                if (other_pref >= 0.50f && other_mass >= my_mass * 0.75f && d2 < best_threat_d2) {
+                if (predation_on && other_pref >= 0.50f && other_mass >= my_mass * 0.75f && d2 < best_threat_d2) {
                     best_threat_d2 = d2;
-                    float dist = sqrtf(d2 + 1e-6f);
                     threat_urgency = 1.0f - (dist / sense_r);
                     threat_dir = eid_vec2_make(-delta.x / dist, -delta.y / dist);
                 }
 
-                /* Prey: camouflaged prey + dense vegetation cover reduce predator detection range! */
+                /* Prey: forward predator vision cone (dot > 0.15) + camouflage + vegetation refuge */
+                float dot_fwd = (delta.x * fwd_x + delta.y * fwd_y) / dist;
                 float n_cover = clamp_f32(
                     eid_world_sample_nutrient(&sim->world, org->pos_x[j], org->pos_y[j]) /
                     ((sim->world.config.max_cell_nutrient > 1e-4f) ? sim->world.config.max_cell_nutrient : 1.0f),
                     0.0f, 1.0f
                 );
                 float detect_r = sense_r * (1.0f - 0.50f * other_camo) * (1.0f - 0.35f * n_cover);
-                bool can_hunt = (org->hunt_cooldown[i] <= 0.0f) &&
+                bool can_hunt = predation_on && (org->hunt_cooldown[i] <= 0.0f) &&
                                 (org->gut_food[i] < 12.0f * org->body_size[i]);
-                if (can_hunt && my_pref >= 0.50f && my_mass >= other_mass * 0.75f &&
+                if (can_hunt && dot_fwd > 0.15f && my_pref >= 0.50f && my_mass >= other_mass * 0.75f &&
                     org->species_id[j] != org->species_id[i] &&
                     d2 < best_prey_d2 && d2 <= detect_r * detect_r) {
                     best_prey_d2 = d2;
-                    float dist = sqrtf(d2 + 1e-6f);
                     prey_opp = 1.0f - (dist / sense_r);
                     prey_dir = eid_vec2_make(delta.x / dist, delta.y / dist);
                     best_prey = j;
@@ -562,8 +615,8 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
         float food_grad_mag = sqrtf(food_grad.x * food_grad.x + food_grad.y * food_grad.y);
         float pher_grad_mag = sqrtf(pher_grad.x * pher_grad.x + pher_grad.y * pher_grad.y);
 
-        float max_speed = org->genomes[i].genes[EID_GENE_MAX_SPEED] * tpc * (0.65f + 0.35f * org->growth_stage[i]);
-        /* Armor slows top speed slightly */
+        float max_speed = org->genomes[i].genes[EID_GENE_MAX_SPEED] * tpc * habitat_mul * elder_mul *
+                          (0.65f + 0.35f * org->growth_stage[i]);
         max_speed *= (1.0f - 0.25f * org->genomes[i].genes[EID_GENE_ARMOR]);
         float max_accel = org->genomes[i].genes[EID_GENE_ACCELERATION] * tpc;
 
@@ -627,6 +680,11 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
                     if (food_grad_mag > 1e-4f) {
                         dir_x = food_grad.x / food_grad_mag;
                         dir_y = food_grad.y / food_grad_mag;
+                        if (herd_count > 0U) {
+                            float hm = sqrtf(herd_vec.x * herd_vec.x + herd_vec.y * herd_vec.y + 1e-6f);
+                            dir_x = dir_x * 0.78f + (herd_vec.x / hm) * 0.22f;
+                            dir_y = dir_y * 0.78f + (herd_vec.y / hm) * 0.22f;
+                        }
                         target_speed = max_speed * 0.85f;
                     }
                     break;
@@ -677,6 +735,13 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
         eid_vec2_t vel = eid_vec2_make(vx, vy);
         eid_world_apply_boundary(&sim->world, &pos, &vel);
 
+        /* Mountain ridges act as impassable geographic barriers */
+        if (eid_world_is_mountain(&sim->world, pos.x, pos.y)) {
+            pos = eid_vec2_make(px, py);
+            vel.x = -vel.x * 0.5f;
+            vel.y = -vel.y * 0.5f;
+        }
+
         sim->next_pos_x[i] = pos.x;
         sim->next_pos_y[i] = pos.y;
         sim->next_vel_x[i] = vel.x;
@@ -717,11 +782,14 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
         float food_pref = org->genomes[i].genes[EID_GENE_FOOD_PREFERENCE];
         float detrit = org->genomes[i].genes[EID_GENE_DETRITIVORY];
 
-        /* 1. Strict Trophic Grazing: carnivores (food_pref >= 0.65) cannot digest plants! */
+        /* 1. Strict Trophic Grazing: aquatic eat plankton; terrestrial eat plants; carnivores cannot graze. */
+        bool is_aquatic = (org->genomes[i].genes[EID_GENE_AQUATIC] >= 0.50f);
         float graze_eff = (food_pref >= 0.65f) ? 0.0f : clamp_f32(1.0f - (food_pref / 0.65f), 0.0f, 1.0f);
-        if (graze_eff > 0.0f) {
+        if (graze_eff > 0.0f && org->life_stage[i] != (uint8_t)EID_STAGE_EMBRYO) {
             float requested = m->consumption_rate * size * graze_eff * dt;
-            float consumed = eid_world_consume_nutrient(&sim->world, org->pos_x[i], org->pos_y[i], requested);
+            float consumed = is_aquatic
+                                 ? eid_world_consume_plankton(&sim->world, org->pos_x[i], org->pos_y[i], requested)
+                                 : eid_world_consume_nutrient(&sim->world, org->pos_x[i], org->pos_y[i], requested);
             org->gut_food[i] += consumed;
             org->lifetime_food[i] += consumed;
         }
@@ -820,12 +888,34 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
             energy_gain = digested * m->nutrient_energy_gain;
         }
 
-        /* 5. Chemical pheromone signalling */
-        if (pheromones_on &&
-            (org->behaviour[i] == (uint8_t)EID_EXT_FORAGE ||
-             org->behaviour[i] == (uint8_t)EID_EXT_FLEE)) {
+        /* 5. Chemical & Alarm pheromone signalling */
+        if (pheromones_on && org->behaviour[i] == (uint8_t)EID_EXT_FORAGE) {
             float sig = org->genomes[i].genes[EID_GENE_CHEM_SIGNALLING] * 0.25f * dt;
             eid_world_deposit_pheromone(&sim->world, org->pos_x[i], org->pos_y[i], sig);
+        }
+        if (pheromones_on && org->behaviour[i] == (uint8_t)EID_EXT_FLEE) {
+            eid_world_deposit_alarm(&sim->world, org->pos_x[i], org->pos_y[i], 0.45f * dt);
+        }
+
+        /* 5b. Parental Care: nursing adults feed nearby juvenile offspring */
+        if (org->life_stage[i] == (uint8_t)EID_STAGE_ADULT &&
+            org->genomes[i].genes[EID_GENE_PARENTAL_CARE] >= 0.40f &&
+            org->energy[i] > org->max_energy[i] * 0.65f) {
+            uint32_t kids[8];
+            uint32_t nk = eid_spatial_grid_query_radius(
+                &sim->spatial_grid, &sim->world, org,
+                org->pos_x[i], org->pos_y[i], 18.0f, i, kids, 8U
+            );
+            for (uint32_t k = 0; k < nk; ++k) {
+                uint32_t ci = kids[k];
+                if (org->life_stage[ci] <= (uint8_t)EID_STAGE_JUVENILE &&
+                    (org->parent_id[ci] == org->id[i] || org->parent_b_id[ci] == org->id[i])) {
+                    float gift = 2.2f * dt;
+                    org->energy[i] -= gift;
+                    org->energy[ci] += gift;
+                    break;
+                }
+            }
         }
 
         /* 6. Environmental stress: toxicity + severe thermal stress */
@@ -847,8 +937,10 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
             org->health[i] = clamp_f32(org->health[i] + 0.05f * dt, 0.0f, 1.0f);
         }
 
-        /* 7. Metabolic budget + Juvenile Ontogeny (growth) */
-        float basal_cost = org->metabolic_rate[i] * dt;
+        /* 7. Metabolic budget (Lindeman trophic tax on carnivores + venom upkeep) + 4-Stage Lifecycle */
+        float trophic_tax = (food_pref >= 0.55f) ? 1.35f : 1.0f;
+        float venom_cost = 0.08f * org->genomes[i].genes[EID_GENE_VENOM];
+        float basal_cost = (org->metabolic_rate[i] * trophic_tax + venom_cost) * dt;
         float move_cost = m->movement_coeff * powf(mass, m->mass_exponent) *
                           powf(speed, m->speed_exponent) * dt;
         float sense_cost = m->sensory_coeff * org->sensory_radius[i] * dt;
@@ -870,6 +962,18 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
         if (next_energy > org->max_energy[i]) next_energy = org->max_energy[i];
         org->energy[i] = next_energy;
         org->age[i] += dt;
+
+        /* Update 4-Stage Biological Lifecycle */
+        float lifespan = org->genomes[i].genes[EID_GENE_LIFESPAN];
+        if (org->age[i] < 1.5f && org->generation[i] > 0U) {
+            org->life_stage[i] = (uint8_t)EID_STAGE_EMBRYO;
+        } else if (org->growth_stage[i] < 0.75f) {
+            org->life_stage[i] = (uint8_t)EID_STAGE_JUVENILE;
+        } else if (org->age[i] >= lifespan * 0.78f) {
+            org->life_stage[i] = (uint8_t)EID_STAGE_ELDER;
+        } else {
+            org->life_stage[i] = (uint8_t)EID_STAGE_ADULT;
+        }
         if (org->repro_cooldown[i] > 0.0f) {
             org->repro_cooldown[i] -= dt;
             if (org->repro_cooldown[i] < 0.0f) org->repro_cooldown[i] = 0.0f;
@@ -944,7 +1048,7 @@ static uint32_t phase_reproduction(eid_simulation_t* sim) {
         if (!org->pool.alive[i]) continue;
         float threshold = org->genomes[i].genes[EID_GENE_REPRO_THRESHOLD];
         if (org->energy[i] >= threshold &&
-            org->growth_stage[i] >= 0.78f &&
+            org->life_stage[i] == (uint8_t)EID_STAGE_ADULT &&
             org->repro_cooldown[i] <= 0.0f &&
             org->age[i] >= 2.0f &&
             org->health[i] > 0.35f) {
@@ -1193,6 +1297,14 @@ void eid_simulation_step(eid_simulation_t* sim) {
 
     /* 7. Ageing, mortality, and carrion/nutrient recycling. */
     sim->stats.ticks_deaths = phase_deaths_and_recycling(sim);
+
+    /* 7. Atmospheric O2 / CO2 biogeochemical coupling */
+    {
+        float photo = (float)(sim->world.total_nutrients + sim->world.total_plankton) * 1e-7f * sim->world.current_light;
+        float resp  = (float)sim->organisms.pool.alive_count * 2.5e-6f;
+        sim->world.oxygen = clamp_f32(sim->world.oxygen + (photo - resp) * dt + (0.21f - sim->world.oxygen) * 0.002f * dt, 0.12f, 0.30f);
+        sim->world.co2    = clamp_f32(sim->world.co2 + (resp - photo) * dt + (0.04f - sim->world.co2) * 0.003f * dt, 0.015f, 0.09f);
+    }
 
     /* 8. Commit tick & collect live analytics. */
     eid_timestep_commit_tick(&sim->timestep);
