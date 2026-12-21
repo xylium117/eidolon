@@ -27,6 +27,7 @@
 #include "eidolon/persistence/sqlite_store.h"
 #include "eidolon/rendering/gpu_compute.h"
 #include "eidolon/rendering/render_state.h"
+#include "eidolon/ui/app_icon_data.h"
 
 #ifdef _WIN32
 extern "C" {
@@ -1222,6 +1223,12 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     }
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);
+
+    GLFWimage app_icon;
+    app_icon.width = EID_APP_ICON_WIDTH;
+    app_icon.height = EID_APP_ICON_HEIGHT;
+    app_icon.pixels = const_cast<unsigned char*>(EID_APP_ICON_RGBA);
+    glfwSetWindowIcon(window, 1, &app_icon);
 
     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
         std::fprintf(stderr, "Failed to load OpenGL functions via GLAD.\n");

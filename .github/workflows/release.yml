@@ -108,6 +108,13 @@ jobs:
           mkdir -p dist
           cp build/eidolon README.md LICENSE CHANGELOG.md dist/
           cp -r experiments database/schema dist/
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            cp assets/icons/eidolon-linux-256.png dist/eidolon.png
+            cp resources/linux/eidolon.desktop dist/
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            cp assets/icons/eidolon.icns dist/
+            cp resources/macos/Info.plist dist/
+          fi
           tar -czf "eidolon-${VER}-${{ matrix.name }}.tar.gz" -C dist .
           shasum -a 256 "eidolon-${VER}-${{ matrix.name }}.tar.gz" > "eidolon-${VER}-${{ matrix.name }}.tar.gz.sha256"
 

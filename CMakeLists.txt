@@ -82,6 +82,9 @@ add_executable(eidolon
     src/ui/gui_app.cpp
     src/ui/gpu_compute.cpp
 )
+if(WIN32)
+    target_sources(eidolon PRIVATE resources/windows/eidolon.rc)
+endif()
 target_link_libraries(eidolon PRIVATE eidolon_core)
 
 if(EIDOLON_ENABLE_GUI)
