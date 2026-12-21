@@ -1,0 +1,9 @@
+{
+  "experiment": {
+    "name": "Mutation Rate Sweep",
+    "hypothesis": "Intermediate mutation rates maximize long-term persistence and genetic diversity.",
+    "seeds": [42, 137, 256, 512, 1024],
+    "duration_ticks": 3000,
+    "mutation_probability_values": [0.005, 0.02, 0.06, 0.15, 0.30]
+  }
+}

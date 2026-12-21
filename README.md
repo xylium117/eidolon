@@ -2,7 +2,7 @@
 
 Eidolon is an open-source, high-performance artificial life and evolutionary ecosystem simulation platform written in **C17**. It models autonomous organisms that sense local nutrient gradients, move through continuous 2D space, compete for resources, metabolize energy under physiological trade-offs, reproduce with heritable mutation, die naturally, and recycle biomass back into the environment.
 
-## Current Status — v0.2.0 (Phases 1–5 & Core Phase 7)
+## Current Status — v1.0.0 (All Core Phases Complete)
 
 ![Eidolon CI](https://github.com/xylium117/eidolon/actions/workflows/ci.yml/badge.svg)
 

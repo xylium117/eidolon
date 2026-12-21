@@ -1,0 +1,25 @@
+{
+  "experiment": {
+    "name": "Resource Scarcity Adaptation",
+    "hypothesis": "Organisms exposed to limited resources evolve higher metabolic efficiency.",
+    "seed": 4242,
+    "duration_ticks": 5000,
+    "tick_rate": 10
+  },
+  "world": {
+    "width": 512,
+    "height": 512,
+    "boundary": "toroidal",
+    "resource_regeneration": 0.02
+  },
+  "population": {
+    "initial_count": 180,
+    "maximum_count": 2048,
+    "initial_energy": 65
+  },
+  "genetics": {
+    "mutation_enabled": true,
+    "mutation_probability": 0.08,
+    "mutation_strength": 0.10
+  }
+}

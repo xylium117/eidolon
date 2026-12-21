@@ -5,6 +5,21 @@ All notable changes to **Eidolon** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-21
+
+### Added
+- **Autonomous Intelligence** (`eidolon/behaviour/`):
+  - Lightweight fixed-topology evolvable neural network (`8 -> 6 -> 4`, 82 floats, `tanh` activations) with deterministic initialization, mutation, and inference.
+  - Utility-based decision engine scoring `WANDER`, `FORAGE`, `FLEE`, `HUNT`, `FOLLOW_SIGNAL`, `REPRODUCE`, and `REST`.
+- **Ecological Disturbances & Predation** (`eidolon/ecology/disturbances.h`, `src/ecology/disturbances.c`):
+  - Configurable `RESOURCE_COLLAPSE`, `NUTRIENT_INFLUX`, and `TEMP_SHIFT` disturbances.
+  - Predator-prey interaction resolution with feeding-preference threshold, size check, attack energy cost, and probabilistic capture/escape.
+- **Experimental Framework & Offline Analysis**:
+  - Experiment presets: `experiments/default.json`, `experiments/resource_scarcity.json`, `experiments/mutation_sweep.json`.
+  - Offline Python analysis & SQLite ingestion utility: `tools/analysis/analyze_run.py`.
+- **Tests**:
+  - Added `test_ecology_ai` (9/9 total CTest suites).
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
