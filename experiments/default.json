@@ -1,0 +1,30 @@
+{
+  "experiment": {
+    "name": "Default Ecosystem Baseline",
+    "seed": 12345,
+    "duration_ticks": 1000,
+    "tick_rate": 10
+  },
+  "world": {
+    "width": 512,
+    "height": 512,
+    "boundary": "toroidal",
+    "resource_regeneration": 0.08
+  },
+  "population": {
+    "initial_count": 120,
+    "maximum_count": 4096,
+    "initial_energy": 75
+  },
+  "genetics": {
+    "mutation_enabled": true,
+    "mutation_probability": 0.06,
+    "mutation_strength": 0.08
+  },
+  "ecology": {
+    "nutrient_recycling": true
+  },
+  "recording": {
+    "report_every": 100
+  }
+}

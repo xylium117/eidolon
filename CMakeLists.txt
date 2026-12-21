@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 project(eidolon
-    VERSION 0.2.0
+    VERSION 1.0.0
     DESCRIPTION "Eidolon - Artificial Life and Evolutionary Ecosystem Simulator"
     LANGUAGES C
 )
@@ -20,6 +20,9 @@ add_library(eidolon_core STATIC
     src/core/hash.c
     src/genetics/genome.c
     src/genetics/speciation.c
+    src/behaviour/neural_network.c
+    src/behaviour/utility_ai.c
+    src/ecology/disturbances.c
     src/world/world.c
     src/organism/organism.c
     src/spatial/spatial_grid.c
@@ -73,6 +76,7 @@ if(EIDOLON_BUILD_TESTS)
         test_spatial
         test_analytics
         test_checkpoint
+        test_ecology_ai
         test_simulation
     )
 
