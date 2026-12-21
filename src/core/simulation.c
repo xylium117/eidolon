@@ -160,7 +160,14 @@ eid_handle_t eid_simulation_spawn_guild(
     sp.genome = &g;
     sp.diploid = &dip;
     sp.brain = &brain;
-    return eid_organism_spawn(&sim->organisms, &sp);
+    eid_handle_t h = eid_organism_spawn(&sim->organisms, &sp);
+    if (h.index != EIDOLON_INVALID_INDEX) {
+        eid_lineage_record_birth(
+            &sim->lineage, sim->organisms.id[h.index], 0ULL, 0ULL,
+            sid, 0U, sim->timestep.tick, &g
+        );
+    }
+    return h;
 }
 
 eid_handle_t eid_simulation_spawn_at(eid_simulation_t* sim, float x, float y, bool predator) {
@@ -320,6 +327,12 @@ eid_status_t eid_simulation_init(eid_simulation_t* sim, const eid_sim_config_t* 
         return st;
     }
 
+    st = eid_lineage_log_init(&sim->lineage, 65536U);
+    if (st != EID_OK) {
+        eid_simulation_destroy(sim);
+        return st;
+    }
+
     sim->repro_queue_capacity = sim->config.max_population;
     sim->repro_queue = (uint32_t*)malloc(sim->repro_queue_capacity * sizeof(uint32_t));
     sim->hunt_target = (uint32_t*)malloc(sim->config.max_population * sizeof(uint32_t));
@@ -353,6 +366,7 @@ void eid_simulation_destroy(eid_simulation_t* sim) {
     free(sim->next_vel_x);
     free(sim->next_vel_y);
     eid_species_registry_destroy(&sim->species);
+    eid_lineage_log_destroy(&sim->lineage);
     eid_spatial_grid_destroy(&sim->spatial_grid);
     eid_organism_store_destroy(&sim->organisms);
     eid_world_destroy(&sim->world);
@@ -366,6 +380,7 @@ void eid_simulation_reset(eid_simulation_t* sim) {
     eid_world_reset(&sim->world, &sim->rng.world);
     eid_organism_store_reset(&sim->organisms);
     eid_species_registry_reset(&sim->species);
+    eid_lineage_log_reset(&sim->lineage);
     memset(&sim->stats, 0, sizeof(sim->stats));
     sim->paused = false;
 
@@ -963,6 +978,10 @@ static uint32_t phase_reproduction(eid_simulation_t* sim) {
 
         eid_handle_t ch = eid_organism_spawn(org, &sp);
         if (ch.index != EIDOLON_INVALID_INDEX) {
+            eid_lineage_record_birth(
+                &sim->lineage, org->id[ch.index], sp.parent_id, sp.parent_b_id,
+                child_species, child_gen, sim->timestep.tick, &child_pheno
+            );
             births += 1U;
         }
     }
@@ -988,14 +1007,22 @@ static uint32_t phase_deaths_and_recycling(eid_simulation_t* sim) {
 
         if (!starved && !health_dead && !too_old) continue;
 
+        eid_death_cause_t cause = EID_DEATH_AGE;
         if (health_dead) {
-            if (org->infected[i]) sim->stats.deaths_disease += 1ULL;
-            else sim->stats.deaths_toxicity += 1ULL;
+            if (org->infected[i]) {
+                sim->stats.deaths_disease += 1ULL;
+                cause = EID_DEATH_DISEASE;
+            } else {
+                sim->stats.deaths_toxicity += 1ULL;
+                cause = EID_DEATH_TOXICITY;
+            }
         } else if (starved) {
             sim->stats.deaths_starvation += 1ULL;
+            cause = EID_DEATH_STARVATION;
         } else {
             sim->stats.deaths_age += 1ULL;
         }
+        eid_lineage_record_death(&sim->lineage, org->id[i], sim->timestep.tick, cause);
 
         if (sim->config.recycling_enabled) {
             float biomass = org->mass[i] * 2.5f;

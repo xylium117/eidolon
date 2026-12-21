@@ -34,6 +34,7 @@ add_library(eidolon_core STATIC
     src/organism/organism.c
     src/spatial/spatial_grid.c
     src/analytics/analytics.c
+    src/analytics/lineage.c
     src/rendering/render_state.c
     src/persistence/checkpoint.c
     src/persistence/sqlite_store.c

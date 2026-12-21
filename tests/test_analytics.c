@@ -1,4 +1,5 @@
 #include "eidolon/analytics/analytics.h"
+#include "eidolon/analytics/lineage.h"
 #include "eidolon/genetics/speciation.h"
 #include "eidolon/rendering/render_state.h"
 #include "test_common.h"
@@ -22,6 +23,23 @@ int main(void) {
     uint32_t s1 = eid_species_classify(&reg, &a, 0U, 0ULL);
     uint32_t s2 = eid_species_classify(&reg, &b, s1, 10ULL);
     TEST_ASSERT(s1 != s2);
+    TEST_ASSERT(reg.records[1].divergence_dist > 0.0f);
+    TEST_ASSERT(reg.records[1].dominant_gene < EID_GENE_COUNT);
+
+    /* Lineage ring buffer birth/death/children lookup */
+    eid_lineage_log_t log;
+    TEST_ASSERT(eid_lineage_log_init(&log, 64U) == EID_OK);
+    eid_lineage_record_birth(&log, 10ULL, 0ULL, 0ULL, s1, 0U, 0ULL, &a);
+    eid_lineage_record_birth(&log, 11ULL, 0ULL, 0ULL, s2, 0U, 0ULL, &b);
+    eid_lineage_record_birth(&log, 12ULL, 10ULL, 11ULL, s1, 1U, 5ULL, &child);
+    eid_lineage_record_death(&log, 10ULL, 20ULL, EID_DEATH_PREDATION);
+
+    const eid_lineage_entry_t* found_p = eid_lineage_find(&log, 10ULL);
+    TEST_ASSERT(found_p != NULL && found_p->death_cause == EID_DEATH_PREDATION);
+    const eid_lineage_entry_t* kids[4];
+    TEST_ASSERT(eid_lineage_find_children(&log, 10ULL, kids, 4U) == 1U);
+    TEST_ASSERT(kids[0]->id == 12ULL);
+    eid_lineage_log_destroy(&log);
 
     eid_organism_store_t store;
     TEST_ASSERT(eid_organism_store_init(&store, 16U) == EID_OK);

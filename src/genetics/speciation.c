@@ -1,5 +1,6 @@
 #include "eidolon/genetics/speciation.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,9 +14,7 @@ eid_status_t eid_species_registry_init(
     }
     memset(reg, 0, sizeof(*reg));
     reg->records = (eid_species_record_t*)calloc(max_species, sizeof(eid_species_record_t));
-    if (!reg->records) {
-        return EID_ERR_OUT_OF_MEMORY;
-    }
+    if (!reg->records) return EID_ERR_OUT_OF_MEMORY;
     reg->capacity = max_species;
     reg->next_species_id = 1U;
     reg->distance_threshold = distance_threshold;
@@ -42,39 +41,33 @@ uint32_t eid_species_classify(
     uint32_t parent_species_id,
     uint64_t tick
 ) {
-    if (!reg || !genome) {
-        return 1U;
-    }
+    if (!reg || !genome) return 1U;
 
-    /* Fast path: check parent species first to avoid scanning all species. */
+    const eid_species_record_t* parent_rec = NULL;
     if (parent_species_id > 0U && parent_species_id <= reg->count) {
-        const eid_species_record_t* prec = &reg->records[parent_species_id - 1U];
-        if (!prec->extinct && eid_genome_distance(genome, &prec->representative) <= reg->distance_threshold) {
-            return prec->species_id;
+        parent_rec = &reg->records[parent_species_id - 1U];
+        if (!parent_rec->extinct &&
+            eid_genome_distance(genome, &parent_rec->representative) <= reg->distance_threshold) {
+            return parent_rec->species_id;
         }
     }
 
-    /* Match closest active species within threshold. */
     float best_d = reg->distance_threshold;
     uint32_t best_id = 0U;
     for (uint32_t i = 0; i < reg->count; ++i) {
-        if (reg->records[i].extinct) {
-            continue;
-        }
+        if (reg->records[i].extinct) continue;
         float d = eid_genome_distance(genome, &reg->records[i].representative);
         if (d <= best_d) {
             best_d = d;
             best_id = reg->records[i].species_id;
         }
     }
-    if (best_id != 0U) {
-        return best_id;
-    }
+    if (best_id != 0U) return best_id;
 
-    /* Otherwise register a newly diverged species (if capacity remains). */
     if (reg->count >= reg->capacity) {
         return (parent_species_id > 0U) ? parent_species_id : 1U;
     }
+
     eid_species_record_t* rec = &reg->records[reg->count++];
     rec->species_id = reg->next_species_id++;
     rec->parent_species_id = parent_species_id;
@@ -84,6 +77,25 @@ uint32_t eid_species_classify(
     rec->peak_count = 0U;
     rec->extinct = false;
     rec->representative = *genome;
+    rec->dominant_gene = EID_GENE_FOOD_PREFERENCE;
+    rec->dominant_delta = 0.0f;
+    rec->divergence_dist = 0.0f;
+
+    if (parent_rec) {
+        rec->divergence_dist = eid_genome_distance(genome, &parent_rec->representative);
+        float max_nd = -1.0f;
+        for (int g = 0; g < EID_GENE_COUNT; ++g) {
+            float na = eid_genome_normalize_gene((eid_gene_id_t)g, genome->genes[g]);
+            float nb = eid_genome_normalize_gene((eid_gene_id_t)g, parent_rec->representative.genes[g]);
+            float nd = fabsf(na - nb);
+            if (nd > max_nd) {
+                max_nd = nd;
+                rec->dominant_gene = (uint32_t)g;
+                rec->dominant_delta = genome->genes[g] - parent_rec->representative.genes[g];
+            }
+        }
+    }
+
     reg->active_count += 1U;
     return rec->species_id;
 }
@@ -93,17 +105,13 @@ uint32_t eid_species_update_counts(
     const eid_organism_store_t* store,
     uint64_t tick
 ) {
-    if (!reg || !store) {
-        return 0U;
-    }
+    if (!reg || !store) return 0U;
     for (uint32_t i = 0; i < reg->count; ++i) {
         reg->records[i].member_count = 0U;
     }
 
     for (uint32_t i = 0; i < store->high_water; ++i) {
-        if (!store->pool.alive[i]) {
-            continue;
-        }
+        if (!store->pool.alive[i]) continue;
         uint32_t sid = store->species_id[i];
         if (sid > 0U && sid <= reg->count) {
             eid_species_record_t* rec = &reg->records[sid - 1U];

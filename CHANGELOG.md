@@ -5,6 +5,21 @@ All notable changes to **Eidolon** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-21
+
+### Added — Visual Overhaul, Interactive Trees & Scientific Figures
+- **Anatomical Procedural GLSL Shaders** (`src/ui/gui_app.cpp`, `include/eidolon/rendering/render_state.h`):
+  - Guild-specific morphology: predators with snapping mandibles, scavengers with sweeping sensory barbels, herbivores with soft ciliate membranes.
+  - Visualized physiology: undulating flagella/tails, segmented dorsal chitin armor plates, glowing warm-amber gut vacuoles, camouflage desaturation, juvenile translucency, and pulsing Red Queen pathogen spores.
+  - Living biome world shader: animated water caustics, fBM flora mats, alpine contours, carrion amber clusters, wispy pheromone trails, toxic miasma, and day/night twilight grading.
+  - Offscreen `GL_RGBA16F` scene framebuffer with bioluminescent Bloom post-process (`Bloom Glow` slider) and world-space selected-organism HUD reticle (sensory circle, velocity arrow, hunt target line).
+- **Interactive Mutation Tree & Family Pedigree** (`eidolon/genetics/speciation.h`, `eidolon/analytics/lineage.h`):
+  - Zoomable `ImDrawList` **Phylogenetic Mutation Tree** showing clade lifespans, population-scaled branch thickness, hover tooltips with the exact diverging gene mutation (`dominant_gene` + delta), and click-to-highlight species filtering.
+  - Pre-allocated 65,536-entry `eid_lineage_log_t` ring buffer powering the interactive 3-tier **Family Tree (Pedigree)** in the Inspector with clickable living relatives and death-cause tracking.
+- **In-App & Offline Scientific Figures**:
+  - Tabbed **Scientific Figures** dock: Multi-series **Trophic Dynamics**, real-time **Muller Plot** (stacked species abundance), **Lotka-Volterra Phase Portrait**, and **6-Axis Trait Radar + Shannon Entropy**.
+  - Added 300-DPI publication figure generator: `tools/analysis/plot_figures.py`.
+
 ## [1.1.0] - 2026-12-21
 
 ### Added
@@ -18,6 +33,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Right Organism Inspector panel (lineage, age, energy bar, all 18 normalized genes histogram & table).
   - Bottom Evolution Analytics panel (live rolling plots for Population, Nutrients, Mean Generation, and Genetic Variance).
 - **Local vcpkg Dependencies Installed**: `glfw3`, `glad`, `imgui[core,glfw-binding,opengl3-binding]`, `sqlite3`.
+
+## [1.2.0] - 2026-12-21
+
+### Added — Visual Overhaul, Interactive Trees & Scientific Figures
+- **Anatomical Procedural GLSL Shaders** (`src/ui/gui_app.cpp`, `include/eidolon/rendering/render_state.h`):
+  - Guild-specific morphology: predators with snapping mandibles, scavengers with sweeping sensory barbels, herbivores with soft ciliate membranes.
+  - Visualized physiology: undulating flagella/tails, segmented dorsal chitin armor plates, glowing warm-amber gut vacuoles, camouflage desaturation, juvenile translucency, and pulsing Red Queen pathogen spores.
+  - Living biome world shader: animated water caustics, fBM flora mats, alpine contours, carrion amber clusters, wispy pheromone trails, toxic miasma, and day/night twilight grading.
+  - Offscreen `GL_RGBA16F` scene framebuffer with bioluminescent Bloom post-process (`Bloom Glow` slider) and world-space selected-organism HUD reticle (sensory circle, velocity arrow, hunt target line).
+- **Interactive Mutation Tree & Family Pedigree** (`eidolon/genetics/speciation.h`, `eidolon/analytics/lineage.h`):
+  - Zoomable `ImDrawList` **Phylogenetic Mutation Tree** showing clade lifespans, population-scaled branch thickness, hover tooltips with the exact diverging gene mutation (`dominant_gene` + delta), and click-to-highlight species filtering.
+  - Pre-allocated 65,536-entry `eid_lineage_log_t` ring buffer powering the interactive 3-tier **Family Tree (Pedigree)** in the Inspector with clickable living relatives and death-cause tracking.
+- **In-App & Offline Scientific Figures**:
+  - Tabbed **Scientific Figures** dock: Multi-series **Trophic Dynamics**, real-time **Muller Plot** (stacked species abundance), **Lotka-Volterra Phase Portrait**, and **6-Axis Trait Radar + Shannon Entropy**.
+  - Added 300-DPI publication figure generator: `tools/analysis/plot_figures.py`.
 
 ## [1.1.0] - 2026-12-21
 

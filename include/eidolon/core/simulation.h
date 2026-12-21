@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "eidolon/analytics/analytics.h"
+#include "eidolon/analytics/lineage.h"
 #include "eidolon/core/rng.h"
 #include "eidolon/core/thread_pool.h"
 #include "eidolon/core/timestep.h"
@@ -98,6 +99,7 @@ typedef struct eid_simulation {
     eid_spatial_grid_t spatial_grid;
     eid_species_registry_t species;
     eid_analytics_report_t analytics;
+    eid_lineage_log_t lineage;
     eid_sim_stats_t stats;
 
     /* Zero-allocation per-tick scratch buffers */

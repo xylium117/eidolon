@@ -10,11 +10,13 @@
 #include <imgui_impl_opengl3.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <vector>
 
+#include "eidolon/analytics/lineage.h"
 #include "eidolon/behaviour/utility_ai.h"
 #include "eidolon/ecology/disturbances.h"
 #include "eidolon/persistence/checkpoint.h"
@@ -57,13 +59,31 @@ uniform float u_pheromone_w;
 uniform float u_temperature_w;
 uniform float u_carrion_w;
 uniform float u_light;
+uniform float u_time;
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+        u.y
+    );
+}
 
 vec3 nutrient_palette(float v) {
     v = clamp(v, 0.0, 1.0);
-    vec3 c0 = vec3(0.032, 0.042, 0.058);
-    vec3 c1 = vec3(0.045, 0.190, 0.210);
-    vec3 c2 = vec3(0.110, 0.500, 0.440);
-    vec3 c3 = vec3(0.460, 0.880, 0.720);
+    vec3 c0 = vec3(0.032, 0.044, 0.060);
+    vec3 c1 = vec3(0.045, 0.195, 0.205);
+    vec3 c2 = vec3(0.110, 0.510, 0.430);
+    vec3 c3 = vec3(0.450, 0.900, 0.710);
     if (v < 0.33) return mix(c0, c1, v / 0.33);
     if (v < 0.66) return mix(c1, c2, (v - 0.33) / 0.33);
     return mix(c2, c3, (v - 0.66) / 0.34);
@@ -74,27 +94,52 @@ void main() {
     float tx = clamp(texture(u_toxicity_tex, v_uv).r, 0.0, 1.0);
     float ph = clamp(texture(u_pheromone_tex, v_uv).r, 0.0, 1.0);
     float tp = clamp((texture(u_temperature_tex, v_uv).r - 4.0) / 32.0, 0.0, 1.0);
-    float cr = clamp(texture(u_carrion_tex, v_uv).r / max(u_nutrient_scale * 0.5, 1e-4), 0.0, 1.0);
+    float cr = clamp(texture(u_carrion_tex, v_uv).r / max(u_nutrient_scale * 0.45, 1e-4), 0.0, 1.0);
     float el = clamp(texture(u_elevation_tex, v_uv).r, 0.0, 1.0);
 
-    // Terrain base: deep water basins vs elevated plateaus
-    vec3 terrain = mix(vec3(0.024, 0.046, 0.072), vec3(0.055, 0.062, 0.070), smoothstep(0.20, 0.78, el));
-    float contour = abs(fract(el * 10.0) - 0.5);
-    terrain += vec3(0.035, 0.050, 0.060) * smoothstep(0.04, 0.0, contour);
+    // Procedural biome base: water basins (caustics) -> fertile plains -> alpine ridges
+    float water_mask = 1.0 - smoothstep(0.20, 0.32, el);
+    float ridge_mask = smoothstep(0.68, 0.88, el);
+    float caustic = vnoise(v_uv * 28.0 + vec2(u_time * 0.25, -u_time * 0.18));
+    float flora_tex = vnoise(v_uv * 42.0);
 
-    vec3 col = mix(terrain, nutrient_palette(n), clamp(u_nutrient_w, 0.0, 1.0) * 0.82);
-    col += vec3(0.84, 0.52, 0.16) * cr * clamp(u_carrion_w, 0.0, 1.0) * 0.75;
-    col += vec3(0.78, 0.18, 0.48) * tx * clamp(u_toxicity_w, 0.0, 1.0) * 0.80;
-    col += vec3(0.28, 0.64, 0.98) * ph * clamp(u_pheromone_w, 0.0, 1.0) * 0.65;
-    col += vec3(0.86, 0.40, 0.18) * max(tp - 0.45, 0.0) * clamp(u_temperature_w, 0.0, 1.0) * 0.45;
+    vec3 water_col = vec3(0.020, 0.052, 0.088) + vec3(0.025, 0.060, 0.080) * caustic;
+    vec3 plain_col = vec3(0.045, 0.056, 0.064) + vec3(0.020, 0.042, 0.030) * flora_tex;
+    vec3 ridge_col = vec3(0.075, 0.080, 0.092);
 
-    // Day/night + seasonal sunlight modulation
-    col *= (0.52 + 0.55 * clamp(u_light, 0.15, 1.0));
+    vec3 terrain = mix(plain_col, water_col, water_mask);
+    terrain = mix(terrain, ridge_col, ridge_mask);
+
+    float contour = abs(fract(el * 12.0) - 0.5);
+    terrain += vec3(0.045, 0.062, 0.074) * smoothstep(0.04, 0.0, contour);
+
+    vec3 flora = nutrient_palette(n) * (0.85 + 0.30 * flora_tex);
+    vec3 col = mix(terrain, flora, clamp(u_nutrient_w, 0.0, 1.0) * (0.45 + 0.50 * n));
+
+    // Decaying carrion amber clusters
+    float cr_speck = smoothstep(0.35, 0.85, vnoise(v_uv * 64.0 + vec2(u_time * 0.08)));
+    col += vec3(0.90, 0.54, 0.14) * cr * (0.65 + 0.45 * cr_speck) * clamp(u_carrion_w, 0.0, 1.0);
+
+    // Swirling toxic miasma
+    float tox_swirl = vnoise(v_uv * 22.0 + vec2(-u_time * 0.3, u_time * 0.2));
+    col += vec3(0.82, 0.18, 0.54) * tx * (0.70 + 0.50 * tox_swirl) * clamp(u_toxicity_w, 0.0, 1.0);
+
+    // Bioluminescent chemical pheromone filaments
+    float ph_wisp = vnoise(v_uv * 36.0 + vec2(u_time * 0.35, u_time * 0.15));
+    col += vec3(0.28, 0.72, 1.00) * ph * (0.60 + 0.60 * ph_wisp) * clamp(u_pheromone_w, 0.0, 1.0);
+
+    // Optional thermal tint
+    col += vec3(0.88, 0.38, 0.16) * max(tp - 0.45, 0.0) * clamp(u_temperature_w, 0.0, 1.0) * 0.48;
+
+    // Day/Night & Seasonal atmosphere (night shifts toward cool moonlight indigo)
+    float day_t = clamp(u_light, 0.15, 1.0);
+    vec3 night_tint = vec3(0.45, 0.55, 0.85);
+    col *= mix(night_tint * 0.62, vec3(1.04, 1.02, 0.98), day_t);
 
     // Subtle scientific grid
     vec2 g = abs(fract(v_uv * 16.0 - 0.5) - 0.5) / max(fwidth(v_uv * 16.0), 1e-4);
     float line = 1.0 - min(min(g.x, g.y), 1.0);
-    col += vec3(0.10, 0.15, 0.21) * line * 0.22;
+    col += vec3(0.10, 0.16, 0.22) * line * 0.20;
 
     frag_colour = vec4(col, 1.0);
 }
@@ -114,6 +159,10 @@ layout(location = 7)  in float i_food_pref;
 layout(location = 8)  in float i_behaviour;
 layout(location = 9)  in float i_armor;
 layout(location = 10) in float i_infected;
+layout(location = 11) in float i_detritivory;
+layout(location = 12) in float i_camouflage;
+layout(location = 13) in float i_gut_norm;
+layout(location = 14) in float i_growth_stage;
 
 uniform vec4 u_cam;
 uniform vec2 u_viewport;
@@ -126,13 +175,18 @@ out float v_pref;
 out float v_behav;
 out float v_armor;
 out float v_infected;
+out float v_detrit;
+out float v_camo;
+out float v_gut;
+out float v_growth;
+out float v_speed_norm;
 
 void main() {
     float speed = length(i_vel);
     vec2 fwd = (speed > 1e-4) ? (i_vel / speed) : vec2(1.0, 0.0);
     vec2 right = vec2(-fwd.y, fwd.x);
     float stretch = 1.0 + clamp(speed * 0.012, 0.0, 0.48);
-    vec2 local = vec2(a_quad_pos.x * stretch, a_quad_pos.y) * max(i_radius, 1.5) * 1.50;
+    vec2 local = vec2(a_quad_pos.x * stretch, a_quad_pos.y) * max(i_radius, 1.5) * 1.65;
     vec2 world = i_world_pos + fwd * local.x + right * local.y;
     vec2 ndc = (world - u_cam.xy) * u_cam.z / (u_viewport * 0.5);
 
@@ -144,6 +198,11 @@ void main() {
     v_behav = i_behaviour;
     v_armor = i_armor;
     v_infected = i_infected;
+    v_detrit = i_detritivory;
+    v_camo = i_camouflage;
+    v_gut = i_gut_norm;
+    v_growth = i_growth_stage;
+    v_speed_norm = clamp(speed / 65.0, 0.0, 1.0);
     gl_Position = vec4(ndc, 0.0, 1.0);
 }
 )GLSL";
@@ -158,9 +217,16 @@ in float v_pref;
 in float v_behav;
 in float v_armor;
 in float v_infected;
+in float v_detrit;
+in float v_camo;
+in float v_gut;
+in float v_growth;
+in float v_speed_norm;
 
 uniform float u_time;
 uniform int u_vis_mode;
+uniform int u_has_highlight;
+uniform float u_highlight_hue;
 
 out vec4 frag_colour;
 
@@ -169,24 +235,62 @@ float smin(float a, float b, float k) {
     return mix(b, a, h) - k * h * (1.0 - h);
 }
 
+float sd_capsule(vec2 p, vec2 a, vec2 b, float r) {
+    vec2 pa = p - a, ba = b - a;
+    float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+    return length(pa - ba * h) - r;
+}
+
 vec3 species_colour(float h) {
     vec3 a = vec3(0.46, 0.54, 0.60);
-    vec3 b = vec3(0.40, 0.42, 0.36);
+    vec3 b = vec3(0.42, 0.42, 0.36);
     vec3 d = vec3(0.48, 0.22, 0.05);
     return a + b * cos(6.2831853 * (h + d));
 }
 
 void main() {
     vec2 p = v_uv;
-    float wag = 0.055 * sin(u_time * 5.0 + p.x * 6.0 + v_hue * 25.0);
-    float head = length(p - vec2(0.18, 0.0)) - (0.44 + 0.03 * wag);
-    float tail = length(p + vec2(0.28, wag)) - 0.27;
-    float body = smin(head, tail, 0.24);
-    if (body > 0.26) discard;
+    float beat = 3.5 + 7.5 * v_speed_norm;
+    float wag = 0.065 * sin(u_time * beat - p.x * 5.5 + v_hue * 25.0);
 
-    float membrane = smoothstep(0.03, -0.05, body);
-    float glow = exp(-max(body, 0.0) * 12.0) * (0.28 + 0.55 * v_energy);
-    float nucleus = smoothstep(0.18, 0.05, length(p - vec2(0.14, 0.0)) - 0.13);
+    // Guild-specific anatomical silhouette
+    float is_pred = smoothstep(0.45, 0.65, v_pref);
+    float is_scav = smoothstep(0.45, 0.65, v_detrit) * (1.0 - is_pred);
+
+    float head_r = mix(0.40, 0.34, is_pred) + 0.04 * is_scav;
+    float head = length(p - vec2(0.16, 0.0)) - head_r;
+    float tail = sd_capsule(p, vec2(-0.08, 0.0), vec2(-0.62, wag * 1.4), mix(0.18, 0.10, is_pred));
+    float body = smin(head, tail, 0.20);
+
+    // Predator snapping mandibles
+    float mandibles = 1.0;
+    if (is_pred > 0.1) {
+        float snap = (int(v_behav + 0.5) == 5) ? 0.08 * abs(sin(u_time * 12.0)) : 0.02;
+        float m1 = sd_capsule(p, vec2(0.44, 0.14 - snap), vec2(0.68, 0.05 - snap), 0.045);
+        float m2 = sd_capsule(p, vec2(0.44, -0.14 + snap), vec2(0.68, -0.05 + snap), 0.045);
+        mandibles = min(m1, m2);
+        body = smin(body, mandibles, 0.04 * is_pred);
+    }
+
+    // Scavenger sweeping sensory barbels
+    if (is_scav > 0.1) {
+        float b1 = sd_capsule(p, vec2(0.42, 0.16), vec2(0.64, 0.32 + wag * 0.5), 0.032);
+        float b2 = sd_capsule(p, vec2(0.42, -0.16), vec2(0.64, -0.32 - wag * 0.5), 0.032);
+        body = smin(body, min(b1, b2), 0.04 * is_scav);
+    }
+
+    if (body > 0.25) discard;
+
+    float membrane = smoothstep(0.03, -0.04, body);
+    float glow = exp(-max(body, 0.0) * 11.5) * (0.30 + 0.55 * v_energy);
+
+    // Internal anatomy: nucleus + gut vacuole (glows warm amber when full)
+    float nucleus = smoothstep(0.14, 0.03, length(p - vec2(0.18, 0.0)) - 0.11);
+    float gut = smoothstep(0.16, 0.04, length(p - vec2(-0.04, 0.0)) - (0.08 + 0.10 * v_gut));
+
+    // Dorsal segmented armor plates
+    float plate_band = smoothstep(0.04, 0.0, abs(fract(p.x * 6.0) - 0.5) - 0.12) *
+                       smoothstep(0.24, 0.08, abs(p.y)) * step(-0.20, p.x) * step(p.x, 0.34);
 
     vec3 base = species_colour(v_hue);
     if (u_vis_mode == 3) {
@@ -201,25 +305,88 @@ void main() {
         else base = vec3(0.55, 0.62, 0.70);
     } else if (u_vis_mode == 11) {
         base = mix(vec3(0.18, 0.86, 0.72), vec3(0.96, 0.26, 0.42), clamp(v_pref * 1.4, 0.0, 1.0));
+        if (is_scav > 0.3) base = vec3(0.92, 0.66, 0.24);
     }
 
-    // Trophic rim + armor chitin highlight
+    // Camouflage softens contrast toward dark ecosystem background
+    base = mix(base, vec3(0.14, 0.24, 0.22), v_camo * 0.55);
+
+    vec3 core = base * (0.52 + 0.48 * v_energy);
+    core = mix(core, vec3(0.98, 0.68, 0.22), gut * v_gut * 0.75);
+    core = mix(core, vec3(0.92, 0.98, 1.0), nucleus * (0.42 * v_energy + 0.15));
+    core = mix(core, vec3(0.76, 0.82, 0.90), plate_band * v_armor * 0.55);
+
+    // Health warning fractures when injured
+    if (v_health < 0.45) {
+        float dmg = (0.45 - v_health) / 0.45;
+        core = mix(core, vec3(0.98, 0.18, 0.22), dmg * 0.45);
+    }
+
     vec3 trophic_rim = mix(vec3(0.22, 0.92, 0.80), vec3(0.98, 0.26, 0.42), clamp(v_pref * 1.5, 0.0, 1.0));
-    vec3 armor_col = mix(trophic_rim, vec3(0.88, 0.92, 0.98), clamp(v_armor, 0.0, 1.0));
-
-    vec3 core = base * (0.55 + 0.45 * v_energy);
-    core = mix(core, vec3(0.92, 0.98, 1.0), nucleus * 0.45 * v_energy);
-
-    float rim_thick = -0.07 - 0.07 * v_armor;
+    vec3 armor_col = mix(trophic_rim, vec3(0.90, 0.94, 1.0), clamp(v_armor, 0.0, 1.0));
+    float rim_thick = -0.06 - 0.07 * v_armor;
     float rim = smoothstep(0.03, -0.02, body) - smoothstep(rim_thick, rim_thick - 0.05, body);
 
-    // Pulsing chartreuse infection aura when carrying a Red Queen pathogen
+    // Red Queen pulsing pathogen spores
     float pulse = 0.65 + 0.35 * sin(u_time * 9.0);
-    vec3 infect_glow = vec3(0.74, 0.98, 0.22) * v_infected * pulse * glow * 0.95;
+    vec3 infect_glow = vec3(0.74, 0.98, 0.22) * v_infected * pulse * glow * 1.05;
 
     vec3 col = core * membrane + armor_col * rim * (0.55 + 0.45 * v_health) + base * glow * 0.42 + infect_glow;
-    float alpha = clamp(membrane * 0.93 + glow * 0.55 + v_infected * glow * 0.40, 0.0, 1.0);
+
+    // Juveniles are slightly more translucent than adults
+    float maturity_alpha = 0.72 + 0.26 * clamp(v_growth, 0.35, 1.0);
+    float alpha = clamp((membrane * maturity_alpha + glow * 0.55 + v_infected * glow * 0.40), 0.0, 1.0);
+
+    // Species filter highlight from interactive Mutation Tree
+    if (u_has_highlight == 1) {
+        float diff = abs(v_hue - u_highlight_hue);
+        if (diff > 0.002) {
+            alpha *= 0.20;
+            col *= 0.45;
+        }
+    }
+
     frag_colour = vec4(col, alpha);
+}
+)GLSL";
+
+const char* kBloomVertSrc = R"GLSL(
+#version 450 core
+layout(location = 0) in vec2 a_pos;
+out vec2 v_uv;
+void main() {
+    v_uv = a_pos * 0.5 + 0.5;
+    gl_Position = vec4(a_pos, 0.0, 1.0);
+}
+)GLSL";
+
+const char* kBloomFragSrc = R"GLSL(
+#version 450 core
+in vec2 v_uv;
+out vec4 frag_colour;
+
+layout(binding = 0) uniform sampler2D u_scene_tex;
+uniform float u_bloom_intensity;
+
+void main() {
+    vec2 texel = 1.0 / vec2(textureSize(u_scene_tex, 0));
+    vec3 base = texture(u_scene_tex, v_uv).rgb;
+    vec3 bloom = vec3(0.0);
+
+    const vec2 offsets[9] = vec2[](
+        vec2( 0.0,  0.0),
+        vec2( 1.5,  0.0), vec2(-1.5,  0.0),
+        vec2( 0.0,  1.5), vec2( 0.0, -1.5),
+        vec2( 2.8,  2.8), vec2(-2.8,  2.8),
+        vec2( 2.8, -2.8), vec2(-2.8, -2.8)
+    );
+    for (int i = 0; i < 9; ++i) {
+        vec3 s = texture(u_scene_tex, v_uv + offsets[i] * texel).rgb;
+        float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+        bloom += max(s * (lum - 0.38), vec3(0.0));
+    }
+    bloom *= (1.0 / 9.0);
+    frag_colour = vec4(base + bloom * u_bloom_intensity, 1.0);
 }
 )GLSL";
 
@@ -261,6 +428,24 @@ GLuint create_field_texture(uint32_t w, uint32_t h) {
     return tex;
 }
 
+float species_hue_f(uint32_t species_id) {
+    float x = (float)(species_id * 2654435761U) * (1.0f / 4294967296.0f);
+    return x - std::floor(x);
+}
+
+ImU32 species_imgui_col(uint32_t species_id, float alpha = 1.0f) {
+    float h = species_hue_f(species_id);
+    float r = 0.46f + 0.42f * std::cos(6.2831853f * (h + 0.48f));
+    float g = 0.54f + 0.42f * std::cos(6.2831853f * (h + 0.22f));
+    float b = 0.60f + 0.36f * std::cos(6.2831853f * (h + 0.05f));
+    return IM_COL32(
+        (int)std::clamp(r * 255.0f, 0.0f, 255.0f),
+        (int)std::clamp(g * 255.0f, 0.0f, 255.0f),
+        (int)std::clamp(b * 255.0f, 0.0f, 255.0f),
+        (int)std::clamp(alpha * 255.0f, 0.0f, 255.0f)
+    );
+}
+
 const char* behaviour_name(uint8_t b) {
     switch (b) {
         case EID_EXT_WANDER: return "Wander";
@@ -274,32 +459,197 @@ const char* behaviour_name(uint8_t b) {
     }
 }
 
-void draw_species_node(const eid_species_registry_t* reg, uint32_t parent_id, bool show_extinct, int depth) {
-    if (depth > 8) return;
-    for (uint32_t i = 0; i < reg->count; ++i) {
-        const eid_species_record_t& r = reg->records[i];
-        if (r.parent_species_id != parent_id) continue;
-        if (r.extinct && !show_extinct) continue;
+void draw_mutation_tree_window(
+    const eid_species_registry_t* reg,
+    uint64_t current_tick,
+    uint32_t& highlight_species_id,
+    bool* p_open
+) {
+    if (!*p_open) return;
+    ImGui::SetNextWindowPos(ImVec2(350, 12), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(760, 320), ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin("Phylogenetic Mutation Tree", p_open)) {
+        ImGui::End();
+        return;
+    }
 
-        char label[128];
-        if (r.extinct) {
-            std::snprintf(label, sizeof(label), "Species #%u [extinct t=%llu, peak=%u]",
-                          r.species_id, (unsigned long long)r.extinct_tick, r.peak_count);
-        } else {
-            std::snprintf(label, sizeof(label), "Species #%u (n=%u, peak=%u, t0=%llu)",
-                          r.species_id, r.member_count, r.peak_count, (unsigned long long)r.origin_tick);
+    ImGui::Text("Clades: %u total | %u active | Click a node to highlight species on map",
+                reg->count, reg->active_count);
+    if (highlight_species_id != 0U) {
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Clear Filter")) highlight_species_id = 0U;
+    }
+
+    ImVec2 avail = ImGui::GetContentRegionAvail();
+    if (avail.x < 100.0f) avail.x = 100.0f;
+    if (avail.y < 100.0f) avail.y = 100.0f;
+
+    ImVec2 p0 = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p0, ImVec2(p0.x + avail.x, p0.y + avail.y), IM_COL32(10, 13, 20, 235), 4.0f);
+    dl->AddRect(p0, ImVec2(p0.x + avail.x, p0.y + avail.y), IM_COL32(42, 62, 78, 200), 4.0f);
+    ImGui::InvisibleButton("phylo_canvas", avail);
+
+    uint32_t n = std::min<uint32_t>(reg->count, 48U);
+    if (n > 0U) {
+        float max_t = (float)std::max<uint64_t>(current_tick, 10ULL);
+        float pad_l = 24.0f, pad_r = 24.0f, pad_t = 18.0f, pad_b = 22.0f;
+        float plot_w = std::max(avail.x - pad_l - pad_r, 40.0f);
+        float plot_h = std::max(avail.y - pad_t - pad_b, 40.0f);
+        float lane_h = plot_h / (float)n;
+
+        /* Time gridlines */
+        for (int g = 0; g <= 4; ++g) {
+            float gx = p0.x + pad_l + plot_w * ((float)g / 4.0f);
+            dl->AddLine(ImVec2(gx, p0.y + pad_t), ImVec2(gx, p0.y + pad_t + plot_h), IM_COL32(28, 40, 52, 160));
+            char tbuf[32];
+            std::snprintf(tbuf, sizeof(tbuf), "t=%llu", (unsigned long long)(max_t * g / 4.0f));
+            dl->AddText(ImVec2(gx - 14.0f, p0.y + pad_t + plot_h + 3.0f), IM_COL32(130, 150, 168, 200), tbuf);
         }
 
-        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth;
-        ImGui::PushStyleColor(ImGuiCol_Text, r.extinct ? ImVec4(0.55f, 0.58f, 0.62f, 1.0f)
-                                                       : ImVec4(0.32f, 0.92f, 0.82f, 1.0f));
-        bool open = ImGui::TreeNodeEx((void*)(uintptr_t)r.species_id, flags, "%s", label);
-        ImGui::PopStyleColor();
-        if (open) {
-            draw_species_node(reg, r.species_id, show_extinct, depth + 1);
-            ImGui::TreePop();
+        ImVec2 mouse = ImGui::GetMousePos();
+        bool hovered_canvas = ImGui::IsItemHovered();
+        bool clicked = hovered_canvas && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+
+        for (uint32_t i = 0; i < n; ++i) {
+            const eid_species_record_t& r = reg->records[i];
+            float x0 = p0.x + pad_l + ((float)r.origin_tick / max_t) * plot_w;
+            uint64_t end_t = r.extinct ? r.extinct_tick : current_tick;
+            float x1 = p0.x + pad_l + ((float)end_t / max_t) * plot_w;
+            if (x1 < x0 + 6.0f) x1 = x0 + 6.0f;
+            float y = p0.y + pad_t + ((float)i + 0.5f) * lane_h;
+
+            ImU32 col = species_imgui_col(r.species_id, r.extinct ? 0.35f : 0.95f);
+
+            /* Connect vertical cladogram fork to parent species */
+            if (r.parent_species_id > 0U && r.parent_species_id <= n) {
+                float py = p0.y + pad_t + ((float)(r.parent_species_id - 1U) + 0.5f) * lane_h;
+                dl->AddLine(ImVec2(x0, py), ImVec2(x0, y), IM_COL32(140, 165, 185, 140), 1.4f);
+            }
+
+            float thick = r.extinct ? 1.5f : std::clamp(2.0f + std::sqrt((float)r.member_count) * 0.45f, 2.0f, 8.0f);
+            dl->AddLine(ImVec2(x0, y), ImVec2(x1, y), col, thick);
+
+            float rad = (r.species_id == highlight_species_id) ? 6.5f : 4.5f;
+            dl->AddCircleFilled(ImVec2(x0, y), rad, col);
+            if (r.species_id == highlight_species_id) {
+                dl->AddCircle(ImVec2(x0, y), 9.0f, IM_COL32(255, 255, 255, 230), 16, 1.8f);
+            }
+
+            if (hovered_canvas) {
+                float dx = mouse.x - x0, dy = mouse.y - y;
+                bool near_node = (dx * dx + dy * dy <= 100.0f) ||
+                                 (mouse.x >= x0 && mouse.x <= x1 && std::fabs(mouse.y - y) <= 6.0f);
+                if (near_node) {
+                    const eid_gene_spec_t* gs = eid_gene_spec_get((eid_gene_id_t)r.dominant_gene);
+                    ImGui::BeginTooltip();
+                    ImGui::Text("Species #%u %s", r.species_id, r.extinct ? "[EXTINCT]" : "[ACTIVE]");
+                    ImGui::Text("Parent: #%u | Origin: t=%llu | Live: %u | Peak: %u",
+                                r.parent_species_id, (unsigned long long)r.origin_tick,
+                                r.member_count, r.peak_count);
+                    if (r.parent_species_id > 0U && gs) {
+                        ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.82f, 1.0f),
+                                           "Key Mutation: %s (%+.3f) | Dist=%.3f",
+                                           gs->name, r.dominant_delta, r.divergence_dist);
+                    }
+                    ImGui::EndTooltip();
+
+                    if (clicked) {
+                        highlight_species_id = (highlight_species_id == r.species_id) ? 0U : r.species_id;
+                    }
+                }
+            }
         }
     }
+    ImGui::End();
+}
+
+void draw_family_pedigree(
+    eid_simulation_t* sim,
+    eid_handle_t& selected
+) {
+    if (!eid_entity_pool_is_valid(&sim->organisms.pool, selected)) {
+        ImGui::TextDisabled("Select an organism to view its diploid Family Tree.");
+        return;
+    }
+
+    uint64_t self_id = sim->organisms.id[selected.index];
+    const eid_lineage_entry_t* self_e = eid_lineage_find(&sim->lineage, self_id);
+    if (!self_e) {
+        ImGui::TextDisabled("Lineage record unavailable.");
+        return;
+    }
+
+    const eid_lineage_entry_t* pa = eid_lineage_find(&sim->lineage, self_e->parent_a_id);
+    const eid_lineage_entry_t* pb = eid_lineage_find(&sim->lineage, self_e->parent_b_id);
+    const eid_lineage_entry_t* children[6] = {nullptr};
+    uint32_t n_child = eid_lineage_find_children(&sim->lineage, self_id, children, 6U);
+
+    ImVec2 avail = ImGui::GetContentRegionAvail();
+    float h = 155.0f;
+    ImVec2 p0 = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p0, ImVec2(p0.x + avail.x, p0.y + h), IM_COL32(12, 16, 24, 220), 4.0f);
+    ImGui::InvisibleButton("pedigree_canvas", ImVec2(avail.x, h));
+    ImVec2 mouse = ImGui::GetMousePos();
+    bool clicked = ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+
+    auto draw_node = [&](const eid_lineage_entry_t* e, ImVec2 pos, const char* tag, bool is_center) {
+        bool alive = (e && e->death_cause == EID_DEATH_ALIVE);
+        ImU32 fill = is_center ? IM_COL32(45, 220, 195, 255)
+                               : (alive ? IM_COL32(40, 170, 210, 230) : IM_COL32(80, 86, 96, 180));
+        dl->AddCircleFilled(pos, is_center ? 11.0f : 8.0f, fill);
+        dl->AddCircle(pos, is_center ? 13.0f : 9.5f, IM_COL32(220, 240, 255, 160), 16, 1.2f);
+        dl->AddText(ImVec2(pos.x - 18.0f, pos.y + 11.0f), IM_COL32(190, 210, 225, 220), tag);
+
+        if (e && ImGui::IsItemHovered()) {
+            float dx = mouse.x - pos.x, dy = mouse.y - pos.y;
+            if (dx * dx + dy * dy <= 144.0f) {
+                ImGui::BeginTooltip();
+                ImGui::Text("Org #%llu | Species #%u | Gen %u",
+                            (unsigned long long)e->id, e->species_id, e->generation);
+                ImGui::Text("Status: %s", eid_death_cause_str(e->death_cause));
+                ImGui::EndTooltip();
+
+                if (clicked && alive && e->id != self_id) {
+                    /* Jump selection to living relative */
+                    for (uint32_t k = 0; k < sim->organisms.high_water; ++k) {
+                        if (sim->organisms.pool.alive[k] && sim->organisms.id[k] == e->id) {
+                            selected.index = k;
+                            selected.generation = sim->organisms.pool.generations[k];
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    };
+
+    ImVec2 center(p0.x + avail.x * 0.5f, p0.y + 72.0f);
+    ImVec2 pos_pa(p0.x + avail.x * 0.30f, p0.y + 22.0f);
+    ImVec2 pos_pb(p0.x + avail.x * 0.70f, p0.y + 22.0f);
+
+    if (pa) {
+        dl->AddLine(pos_pa, center, IM_COL32(110, 150, 180, 180), 1.5f);
+        char lbl[24]; std::snprintf(lbl, sizeof(lbl), "#%llu", (unsigned long long)pa->id);
+        draw_node(pa, pos_pa, lbl, false);
+    }
+    if (pb) {
+        dl->AddLine(pos_pb, center, IM_COL32(165, 120, 210, 180), 1.5f);
+        char lbl[24]; std::snprintf(lbl, sizeof(lbl), "#%llu", (unsigned long long)pb->id);
+        draw_node(pb, pos_pb, lbl, false);
+    }
+
+    for (uint32_t c = 0; c < n_child; ++c) {
+        float cx = p0.x + avail.x * (((float)c + 1.0f) / (float)(n_child + 1U));
+        ImVec2 pos_c(cx, p0.y + 124.0f);
+        dl->AddLine(center, pos_c, IM_COL32(90, 180, 160, 180), 1.4f);
+        char lbl[24]; std::snprintf(lbl, sizeof(lbl), "#%llu", (unsigned long long)children[c]->id);
+        draw_node(children[c], pos_c, lbl, false);
+    }
+
+    char slbl[24]; std::snprintf(slbl, sizeof(slbl), "#%llu", (unsigned long long)self_id);
+    draw_node(self_e, center, slbl, true);
 }
 
 enum class WorldTool {
@@ -334,8 +684,8 @@ void apply_scientific_dark_theme() {
     s.WindowRounding = 5.0f;
     s.FrameRounding = 3.0f;
     s.GrabRounding = 3.0f;
-    s.Colors[ImGuiCol_WindowBg] = ImVec4(0.055f, 0.065f, 0.082f, 0.92f);
-    s.Colors[ImGuiCol_TitleBg] = ImVec4(0.045f, 0.055f, 0.072f, 1.0f);
+    s.Colors[ImGuiCol_WindowBg] = ImVec4(0.052f, 0.062f, 0.080f, 0.90f);
+    s.Colors[ImGuiCol_TitleBg] = ImVec4(0.042f, 0.052f, 0.068f, 1.0f);
     s.Colors[ImGuiCol_TitleBgActive] = ImVec4(0.075f, 0.145f, 0.180f, 1.0f);
     s.Colors[ImGuiCol_FrameBg] = ImVec4(0.095f, 0.115f, 0.145f, 1.0f);
     s.Colors[ImGuiCol_Button] = ImVec4(0.090f, 0.240f, 0.265f, 0.90f);
@@ -357,7 +707,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    GLFWwindow* window = glfwCreateWindow(1480, 880, "Eidolon — Evolutionary Biosphere Research Workstation", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(1520, 900, "Eidolon — Evolutionary Biosphere Research Workstation", nullptr, nullptr);
     if (!window) {
         std::fprintf(stderr, "Failed to create OpenGL 4.5 GLFW window.\n");
         glfwTerminate();
@@ -390,7 +740,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     eid_render_snapshot_init(&snap, cfg.max_population);
 
     eid_camera_t cam;
-    eid_camera_init(&cam, sim.world.config.width, sim.world.config.height, 1480.0f, 880.0f);
+    eid_camera_init(&cam, sim.world.config.width, sim.world.config.height, 1520.0f, 900.0f);
     GuiInputState input_st;
     input_st.cam = &cam;
     glfwSetWindowUserPointer(window, &input_st);
@@ -398,6 +748,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
 
     GLuint field_prog = link_program(kFieldVertSrc, kFieldFragSrc);
     GLuint org_prog = link_program(kOrgVertSrc, kOrgFragSrc);
+    GLuint bloom_prog = link_program(kBloomVertSrc, kBloomFragSrc);
 
     const float quad_verts[12] = {
         -1.0f, -1.0f,  1.0f, -1.0f,  1.0f,  1.0f,
@@ -424,16 +775,26 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     glBindBuffer(GL_ARRAY_BUFFER, inst_vbo);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(cfg.max_population * sizeof(eid_organism_instance_t)), nullptr, GL_STREAM_DRAW);
     GLsizei stride = (GLsizei)sizeof(eid_organism_instance_t);
-    glEnableVertexAttribArray(1);  glVertexAttribPointer(1,  2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, pos_x));       glVertexAttribDivisor(1, 1);
-    glEnableVertexAttribArray(2);  glVertexAttribPointer(2,  2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, vel_x));       glVertexAttribDivisor(2, 1);
-    glEnableVertexAttribArray(3);  glVertexAttribPointer(3,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, radius));      glVertexAttribDivisor(3, 1);
-    glEnableVertexAttribArray(4);  glVertexAttribPointer(4,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, energy_norm)); glVertexAttribDivisor(4, 1);
-    glEnableVertexAttribArray(5);  glVertexAttribPointer(5,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, health));      glVertexAttribDivisor(5, 1);
-    glEnableVertexAttribArray(6);  glVertexAttribPointer(6,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, species_hue)); glVertexAttribDivisor(6, 1);
-    glEnableVertexAttribArray(7);  glVertexAttribPointer(7,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, food_pref));   glVertexAttribDivisor(7, 1);
-    glEnableVertexAttribArray(8);  glVertexAttribPointer(8,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, behaviour));   glVertexAttribDivisor(8, 1);
-    glEnableVertexAttribArray(9);  glVertexAttribPointer(9,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, armor));       glVertexAttribDivisor(9, 1);
-    glEnableVertexAttribArray(10); glVertexAttribPointer(10, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, infected));    glVertexAttribDivisor(10, 1);
+    glEnableVertexAttribArray(1);  glVertexAttribPointer(1,  2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, pos_x));        glVertexAttribDivisor(1, 1);
+    glEnableVertexAttribArray(2);  glVertexAttribPointer(2,  2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, vel_x));        glVertexAttribDivisor(2, 1);
+    glEnableVertexAttribArray(3);  glVertexAttribPointer(3,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, radius));       glVertexAttribDivisor(3, 1);
+    glEnableVertexAttribArray(4);  glVertexAttribPointer(4,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, energy_norm));  glVertexAttribDivisor(4, 1);
+    glEnableVertexAttribArray(5);  glVertexAttribPointer(5,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, health));       glVertexAttribDivisor(5, 1);
+    glEnableVertexAttribArray(6);  glVertexAttribPointer(6,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, species_hue));  glVertexAttribDivisor(6, 1);
+    glEnableVertexAttribArray(7);  glVertexAttribPointer(7,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, food_pref));    glVertexAttribDivisor(7, 1);
+    glEnableVertexAttribArray(8);  glVertexAttribPointer(8,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, behaviour));    glVertexAttribDivisor(8, 1);
+    glEnableVertexAttribArray(9);  glVertexAttribPointer(9,  1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, armor));        glVertexAttribDivisor(9, 1);
+    glEnableVertexAttribArray(10); glVertexAttribPointer(10, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, infected));     glVertexAttribDivisor(10, 1);
+    glEnableVertexAttribArray(11); glVertexAttribPointer(11, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, detritivory));  glVertexAttribDivisor(11, 1);
+    glEnableVertexAttribArray(12); glVertexAttribPointer(12, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, camouflage));   glVertexAttribDivisor(12, 1);
+    glEnableVertexAttribArray(13); glVertexAttribPointer(13, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, gut_norm));     glVertexAttribDivisor(13, 1);
+    glEnableVertexAttribArray(14); glVertexAttribPointer(14, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, growth_stage)); glVertexAttribDivisor(14, 1);
+
+    /* Offscreen HDR Scene FBO for bioluminescent bloom */
+    GLuint scene_fbo = 0, scene_tex = 0;
+    int fbo_w = 0, fbo_h = 0;
+    glGenFramebuffers(1, &scene_fbo);
+    glGenTextures(1, &scene_tex);
 
     uint32_t gw = sim.world.config.grid_width;
     uint32_t gh = sim.world.config.grid_height;
@@ -457,33 +818,43 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     int ticks_per_frame = 1;
     int worker_threads = (int)(sim.config.worker_threads > 0U ? sim.config.worker_threads : 1U);
     int vis_mode = (int)EID_VIS_SPECIES;
-    float w_nutrient = 0.85f;
-    float w_carrion = 0.90f;
-    float w_toxicity = 0.85f;
-    float w_pheromone = 0.70f;
-    float w_temperature = 0.0f;
+    float w_nutrient = 0.85f, w_carrion = 0.90f, w_toxicity = 0.85f, w_pheromone = 0.70f, w_temperature = 0.0f;
+    float bloom_intensity = 0.45f;
     WorldTool tool = WorldTool::Inspect;
     float brush_radius = 22.0f;
     eid_handle_t selected = eid_handle_invalid();
     bool follow_selected = false;
-    bool show_extinct_species = false;
+    bool show_phylo_tree = true;
+    uint32_t highlight_species_id = 0U;
     char status_msg[128] = "Ready";
 
     constexpr size_t kHistMax = 240;
-    std::vector<float> hist_pop, hist_pred, hist_species, hist_entropy;
-    hist_pop.reserve(kHistMax);
-    hist_pred.reserve(kHistMax);
-    hist_species.reserve(kHistMax);
-    hist_entropy.reserve(kHistMax);
+    std::vector<float> hist_herb, hist_pred, hist_scav, hist_inf, hist_entropy;
+    std::vector<std::array<float, 8>> hist_muller;
+    std::vector<uint32_t> muller_species(8, 0U);
 
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
-        int fb_w = 1480, fb_h = 880;
+        int fb_w = 1520, fb_h = 900;
         glfwGetFramebufferSize(window, &fb_w, &fb_h);
         if (fb_w < 1) fb_w = 1;
         if (fb_h < 1) fb_h = 1;
         cam.viewport_w = (float)fb_w;
         cam.viewport_h = (float)fb_h;
+
+        if (fb_w != fbo_w || fb_h != fbo_h) {
+            fbo_w = fb_w;
+            fbo_h = fb_h;
+            glBindTexture(GL_TEXTURE_2D, scene_tex);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, fbo_w, fbo_h, 0, GL_RGBA, GL_FLOAT, nullptr);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glBindFramebuffer(GL_FRAMEBUFFER, scene_fbo);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, scene_tex, 0);
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        }
 
         if (!ImGui::GetIO().WantCaptureMouse) {
             double mx = 0.0, my = 0.0;
@@ -530,16 +901,27 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                     (void)eid_sqlite_store_record_snapshot(db_store, &sim);
                 }
             }
-            if (hist_pop.size() >= kHistMax) {
-                hist_pop.erase(hist_pop.begin());
+            if (hist_herb.size() >= kHistMax) {
+                hist_herb.erase(hist_herb.begin());
                 hist_pred.erase(hist_pred.begin());
-                hist_species.erase(hist_species.begin());
+                hist_scav.erase(hist_scav.begin());
+                hist_inf.erase(hist_inf.begin());
                 hist_entropy.erase(hist_entropy.begin());
+                hist_muller.erase(hist_muller.begin());
             }
-            hist_pop.push_back((float)sim.stats.population);
+            hist_herb.push_back((float)sim.stats.herbivore_count);
             hist_pred.push_back((float)sim.stats.predator_count);
-            hist_species.push_back((float)sim.stats.active_species);
+            hist_scav.push_back((float)sim.stats.scavenger_count);
+            hist_inf.push_back((float)sim.stats.infected_count);
             hist_entropy.push_back(sim.stats.species_entropy);
+
+            std::array<float, 8> mslice{};
+            uint32_t m_n = std::min<uint32_t>(sim.species.count, 8U);
+            for (uint32_t k = 0; k < m_n; ++k) {
+                muller_species[k] = sim.species.records[k].species_id;
+                mslice[k] = (float)sim.species.records[k].member_count;
+            }
+            hist_muller.push_back(mslice);
         }
 
         if (follow_selected && eid_entity_pool_is_valid(&sim.organisms.pool, selected)) {
@@ -547,7 +929,6 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             cam.center_y = sim.organisms.pos_y[selected.index];
         }
 
-        /* Upload 6 dynamic environmental field textures */
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex_nutr);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.nutrients);
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, tex_tox);
@@ -567,8 +948,10 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(inst_count * sizeof(eid_organism_instance_t)), snap.instances);
         }
 
+        /* Pass 1: Render World + Organisms into Offscreen HDR FBO */
+        glBindFramebuffer(GL_FRAMEBUFFER, scene_fbo);
         glViewport(0, 0, fb_w, fb_h);
-        glClearColor(0.020f, 0.026f, 0.038f, 1.0f);
+        glClearColor(0.018f, 0.024f, 0.036f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -585,6 +968,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         glUniform1f(glGetUniformLocation(field_prog, "u_temperature_w"), w_temperature);
         glUniform1f(glGetUniformLocation(field_prog, "u_carrion_w"), w_carrion);
         glUniform1f(glGetUniformLocation(field_prog, "u_light"), sim.world.current_light);
+        glUniform1f(glGetUniformLocation(field_prog, "u_time"), t_sec);
         glBindVertexArray(quad_vao);
         glDrawArrays(GL_TRIANGLES, 0, 6);
 
@@ -594,28 +978,66 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             glUniform2f(glGetUniformLocation(org_prog, "u_viewport"), cam.viewport_w, cam.viewport_h);
             glUniform1f(glGetUniformLocation(org_prog, "u_time"), t_sec);
             glUniform1i(glGetUniformLocation(org_prog, "u_vis_mode"), vis_mode);
+            glUniform1i(glGetUniformLocation(org_prog, "u_has_highlight"), highlight_species_id != 0U ? 1 : 0);
+            glUniform1f(glGetUniformLocation(org_prog, "u_highlight_hue"), species_hue_f(highlight_species_id));
             glBindVertexArray(org_vao);
             glDrawArraysInstanced(GL_TRIANGLES, 0, 6, (GLsizei)inst_count);
         }
 
+        /* Pass 2: Bioluminescent Bloom Composite to Screen */
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glDisable(GL_BLEND);
+        glUseProgram(bloom_prog);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, scene_tex);
+        glUniform1f(glGetUniformLocation(bloom_prog, "u_bloom_intensity"), bloom_intensity);
+        glBindVertexArray(quad_vao);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+
+        /* Pass 3: ImGui Scientific Workstation & Vector Canvases */
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
-        /* 1. Left Panel */
+        /* World-Space Selected Organism HUD Reticle */
+        if (eid_entity_pool_is_valid(&sim.organisms.pool, selected)) {
+            uint32_t idx = selected.index;
+            eid_vec2_t sc = eid_camera_world_to_screen(&cam, sim.organisms.pos_x[idx], sim.organisms.pos_y[idx]);
+            ImDrawList* bg = ImGui::GetBackgroundDrawList();
+            float r_px = std::max(sim.organisms.body_size[idx] * 3.8f * cam.zoom, 10.0f);
+            float sense_px = sim.organisms.sensory_radius[idx] * cam.zoom;
+            bg->AddCircle(ImVec2(sc.x, sc.y), sense_px, IM_COL32(60, 220, 200, 55), 48, 1.0f);
+            bg->AddCircle(ImVec2(sc.x, sc.y), r_px, IM_COL32(80, 245, 220, 230), 24, 1.8f);
+            eid_vec2_t tip = eid_camera_world_to_screen(
+                &cam,
+                sim.organisms.pos_x[idx] + sim.organisms.vel_x[idx] * 0.4f,
+                sim.organisms.pos_y[idx] + sim.organisms.vel_y[idx] * 0.4f
+            );
+            bg->AddLine(ImVec2(sc.x, sc.y), ImVec2(tip.x, tip.y), IM_COL32(140, 255, 240, 210), 1.6f);
+
+            uint32_t tgt = sim.hunt_target[idx];
+            if (tgt != EIDOLON_INVALID_INDEX && tgt < sim.organisms.high_water && sim.organisms.pool.alive[tgt]) {
+                eid_vec2_t ts = eid_camera_world_to_screen(&cam, sim.organisms.pos_x[tgt], sim.organisms.pos_y[tgt]);
+                bg->AddLine(ImVec2(sc.x, sc.y), ImVec2(ts.x, ts.y), IM_COL32(255, 85, 110, 180), 1.5f);
+            }
+        }
+
+        /* Left Panel */
         ImGui::SetNextWindowPos(ImVec2(12, 12), ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(325, 650), ImGuiCond_FirstUseEver);
         ImGui::Begin("Eidolon Biosphere Lab");
-        if (ImGui::Button(sim.paused ? "Resume" : "Pause", ImVec2(90, 0))) sim.paused = !sim.paused;
+        if (ImGui::Button(sim.paused ? "Resume" : "Pause", ImVec2(85, 0))) sim.paused = !sim.paused;
         ImGui::SameLine();
-        if (ImGui::Button("Step", ImVec2(65, 0))) {
+        if (ImGui::Button("Step", ImVec2(60, 0))) {
             bool wp = sim.paused; sim.paused = false; eid_simulation_step(&sim); sim.paused = wp;
         }
         ImGui::SameLine();
-        if (ImGui::Button("Reset", ImVec2(70, 0))) {
+        if (ImGui::Button("Reset", ImVec2(65, 0))) {
             eid_simulation_reset(&sim);
-            hist_pop.clear(); hist_pred.clear(); hist_species.clear(); hist_entropy.clear();
+            hist_herb.clear(); hist_pred.clear(); hist_scav.clear();
+            hist_inf.clear(); hist_entropy.clear(); hist_muller.clear();
             selected = eid_handle_invalid();
+            highlight_species_id = 0U;
         }
         ImGui::SliderInt("Ticks/Frame", &ticks_per_frame, 1, 16);
         if (ImGui::SliderInt("Worker Threads", &worker_threads, 1, 8)) {
@@ -643,17 +1065,19 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::Checkbox("Mutation", &sim.config.mutation_enabled); ImGui::SameLine();
         ImGui::Checkbox("Recycling", &sim.config.recycling_enabled);
 
-        ImGui::SeparatorText("Visualization & Field Layers");
+        ImGui::SeparatorText("Visuals, Bloom & Layers");
         const char* vis_names[] = {
             "Natural", "Species", "Genetic Sim", "Energy", "Density", "Resources",
             "Chemicals", "Temperature", "Toxicity", "Behaviour", "Lineage", "Predator/Prey"
         };
         ImGui::Combo("Mode", &vis_mode, vis_names, 12);
+        ImGui::SliderFloat("Bloom Glow", &bloom_intensity, 0.0f, 1.5f);
         ImGui::SliderFloat("Plants/Nutrients", &w_nutrient, 0.0f, 1.0f);
         ImGui::SliderFloat("Carrion", &w_carrion, 0.0f, 1.0f);
         ImGui::SliderFloat("Toxicity", &w_toxicity, 0.0f, 1.0f);
         ImGui::SliderFloat("Pheromones", &w_pheromone, 0.0f, 1.0f);
         ImGui::SliderFloat("Temperature", &w_temperature, 0.0f, 1.0f);
+        ImGui::Checkbox("Show Mutation Tree Window", &show_phylo_tree);
 
         ImGui::SeparatorText("Environmental Disturbances");
         if (ImGui::Button("Collapse -50%")) eid_disturbance_apply(&sim, EID_DISTURB_RESOURCE_COLLAPSE, 0.50f);
@@ -695,28 +1119,27 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::TextDisabled("%s | RMB: Pan | Wheel: Zoom", status_msg);
         ImGui::End();
 
-        /* 2. Right Panel */
-        ImGui::SetNextWindowPos(ImVec2((float)fb_w - 342.0f, 12.0f), ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(330, 650), ImGuiCond_FirstUseEver);
-        ImGui::Begin("Inspector & Phylogeny");
+        /* Interactive Mutation Tree Window */
+        draw_mutation_tree_window(&sim.species, sim.stats.tick, highlight_species_id, &show_phylo_tree);
+
+        /* Right Panel: Inspector + Family Tree Pedigree */
+        ImGui::SetNextWindowPos(ImVec2((float)fb_w - 348.0f, 12.0f), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(336, 650), ImGuiCond_FirstUseEver);
+        ImGui::Begin("Inspector & Family Tree");
         if (ImGui::CollapsingHeader("Organism Inspector", ImGuiTreeNodeFlags_DefaultOpen)) {
             if (eid_entity_pool_is_valid(&sim.organisms.pool, selected)) {
                 uint32_t idx = selected.index;
                 ImGui::Checkbox("Follow with Camera", &follow_selected);
-                ImGui::Text("ID: %llu | Parents: %llu & %llu",
+                ImGui::Text("ID: %llu | Species: #%u | Gen: %u",
                             (unsigned long long)sim.organisms.id[idx],
-                            (unsigned long long)sim.organisms.parent_id[idx],
-                            (unsigned long long)sim.organisms.parent_b_id[idx]);
-                ImGui::Text("Species: #%u | Gen: %u | Offspring: %u",
-                            sim.organisms.species_id[idx], sim.organisms.generation[idx],
-                            sim.organisms.offspring_count[idx]);
+                            sim.organisms.species_id[idx], sim.organisms.generation[idx]);
                 ImGui::Text("Behaviour: %s | Age: %.1fs | %s",
                             behaviour_name(sim.organisms.behaviour[idx]), sim.organisms.age[idx],
                             sim.organisms.infected[idx] ? "INFECTED" : "Healthy");
-                ImGui::Text("Growth: %.0f%% | Gut: %.2f | OptT: %.1fC",
+                ImGui::Text("Growth: %.0f%% | Gut: %.2f | Armor: %.2f",
                             sim.organisms.growth_stage[idx] * 100.0f,
                             sim.organisms.gut_food[idx],
-                            sim.organisms.genomes[idx].genes[EID_GENE_OPTIMAL_TEMP]);
+                            sim.organisms.genomes[idx].genes[EID_GENE_ARMOR]);
                 float e_frac = sim.organisms.energy[idx] / std::max(sim.organisms.max_energy[idx], 1.0f);
                 ImGui::ProgressBar(e_frac, ImVec2(-1, 0), "Energy");
                 ImGui::ProgressBar(sim.organisms.health[idx], ImVec2(-1, 0), "Health");
@@ -729,41 +1152,177 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                     ImGui::TreePop();
                 }
             } else {
-                ImGui::TextDisabled("Click an organism (Inspect mode) to view state & 24 genes.");
+                ImGui::TextDisabled("Click an organism (Inspect mode) to inspect & trace family.");
             }
         }
-
-        if (ImGui::CollapsingHeader("Phylogenetic Species Tree", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::Checkbox("Show Extinct", &show_extinct_species);
-            ImGui::Text("Active: %u | Total: %u | Entropy H=%.3f",
-                        sim.stats.active_species, sim.stats.total_species, sim.stats.species_entropy);
-            ImGui::BeginChild("SpeciesTreeChild", ImVec2(0, 260), true);
-            draw_species_node(&sim.species, 0U, show_extinct_species, 0);
-            ImGui::EndChild();
+        if (ImGui::CollapsingHeader("Family Tree (Pedigree)", ImGuiTreeNodeFlags_DefaultOpen)) {
+            draw_family_pedigree(&sim, selected);
         }
         ImGui::End();
 
-        /* 3. Bottom Panel */
-        ImGui::SetNextWindowPos(ImVec2(12, (float)fb_h - 206.0f), ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2((float)fb_w - 24.0f, 194.0f), ImGuiCond_FirstUseEver);
-        ImGui::Begin("Biosphere & Coexistence Dashboard");
+        /* Bottom Panel: Scientific Figures Dock */
+        ImGui::SetNextWindowPos(ImVec2(12, (float)fb_h - 224.0f), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2((float)fb_w - 24.0f, 212.0f), ImGuiCond_FirstUseEver);
+        ImGui::Begin("Scientific Figures & Biosphere Analytics");
         ImGui::Text(
-            "Tick: %llu | Pop: %u (Herb: %u, Pred: %u, Scav: %u, Inf: %u) | Species: %u | SexBirths: %llu/%llu | Light: %.0f%% | Season dT: %+.1fC | FPS: %.1f",
+            "Tick: %llu | Pop: %u (H:%u P:%u S:%u Inf:%u) | Species: %u | SexBirths: %llu/%llu | Light: %.0f%% | dT: %+.1fC | FPS: %.1f",
             (unsigned long long)sim.stats.tick,
             sim.stats.population, sim.stats.herbivore_count, sim.stats.predator_count,
             sim.stats.scavenger_count, sim.stats.infected_count, sim.stats.active_species,
             (unsigned long long)sim.stats.sexual_births, (unsigned long long)sim.stats.total_births,
             sim.stats.current_light * 100.0f, sim.stats.seasonal_temp_offset, ImGui::GetIO().Framerate
         );
-        if (!hist_pop.empty()) {
-            float w = (ImGui::GetContentRegionAvail().x - 24.0f) * 0.25f;
-            ImGui::PlotLines("##pop", hist_pop.data(), (int)hist_pop.size(), 0, "Population", 0.0f, (float)sim.config.max_population, ImVec2(w, 118));
-            ImGui::SameLine();
-            ImGui::PlotLines("##pred", hist_pred.data(), (int)hist_pred.size(), 0, "Predators", 0.0f, (float)std::max<uint32_t>(sim.stats.population, 10U), ImVec2(w, 118));
-            ImGui::SameLine();
-            ImGui::PlotLines("##sp", hist_species.data(), (int)hist_species.size(), 0, "Active Species", 0.0f, 32.0f, ImVec2(w, 118));
-            ImGui::SameLine();
-            ImGui::PlotLines("##ent", hist_entropy.data(), (int)hist_entropy.size(), 0, "Shannon Entropy H", 0.0f, 3.5f, ImVec2(w, 118));
+
+        if (ImGui::BeginTabBar("FiguresTabBar")) {
+            if (ImGui::BeginTabItem("1. Trophic Dynamics")) {
+                ImVec2 sz = ImGui::GetContentRegionAvail();
+                ImVec2 p0 = ImGui::GetCursorScreenPos();
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220), 3.0f);
+                ImGui::InvisibleButton("trophic_plot", sz);
+
+                if (hist_herb.size() >= 2) {
+                    float max_y = 20.0f;
+                    for (size_t i = 0; i < hist_herb.size(); ++i) {
+                        max_y = std::max({max_y, hist_herb[i], hist_pred[i], hist_scav[i], hist_inf[i]});
+                    }
+                    auto plot_line = [&](const std::vector<float>& v, ImU32 col) {
+                        for (size_t i = 1; i < v.size(); ++i) {
+                            float x0 = p0.x + sz.x * ((float)(i - 1) / (float)(v.size() - 1));
+                            float x1 = p0.x + sz.x * ((float)i / (float)(v.size() - 1));
+                            float y0 = p0.y + sz.y - (v[i - 1] / max_y) * (sz.y - 8.0f) - 4.0f;
+                            float y1 = p0.y + sz.y - (v[i] / max_y) * (sz.y - 8.0f) - 4.0f;
+                            dl->AddLine(ImVec2(x0, y0), ImVec2(x1, y1), col, 2.0f);
+                        }
+                    };
+                    plot_line(hist_herb, IM_COL32(55, 225, 195, 240));
+                    plot_line(hist_pred, IM_COL32(245, 72, 105, 240));
+                    plot_line(hist_scav, IM_COL32(238, 165, 58, 240));
+                    plot_line(hist_inf, IM_COL32(190, 250, 60, 220));
+                }
+                dl->AddText(ImVec2(p0.x + 8, p0.y + 4), IM_COL32(55, 225, 195, 240), "Herbivores");
+                dl->AddText(ImVec2(p0.x + 92, p0.y + 4), IM_COL32(245, 72, 105, 240), "Predators");
+                dl->AddText(ImVec2(p0.x + 170, p0.y + 4), IM_COL32(238, 165, 58, 240), "Scavengers");
+                dl->AddText(ImVec2(p0.x + 258, p0.y + 4), IM_COL32(190, 250, 60, 240), "Infected");
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem("2. Muller Plot (Species)")) {
+                ImVec2 sz = ImGui::GetContentRegionAvail();
+                ImVec2 p0 = ImGui::GetCursorScreenPos();
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220), 3.0f);
+                ImGui::InvisibleButton("muller_plot", sz);
+
+                if (hist_muller.size() >= 2) {
+                    float max_tot = 10.0f;
+                    for (const auto& s : hist_muller) {
+                        float tot = 0.0f;
+                        for (float v : s) tot += v;
+                        if (tot > max_tot) max_tot = tot;
+                    }
+                    for (size_t i = 1; i < hist_muller.size(); ++i) {
+                        float x0 = p0.x + sz.x * ((float)(i - 1) / (float)(hist_muller.size() - 1));
+                        float x1 = p0.x + sz.x * ((float)i / (float)(hist_muller.size() - 1));
+                        float acc0 = 0.0f, acc1 = 0.0f;
+                        for (int k = 0; k < 8; ++k) {
+                            float v0 = hist_muller[i - 1][k];
+                            float v1 = hist_muller[i][k];
+                            if (v0 <= 0.0f && v1 <= 0.0f) continue;
+                            float y0_b = p0.y + sz.y - (acc0 / max_tot) * (sz.y - 6.0f);
+                            float y0_t = p0.y + sz.y - ((acc0 + v0) / max_tot) * (sz.y - 6.0f);
+                            float y1_b = p0.y + sz.y - (acc1 / max_tot) * (sz.y - 6.0f);
+                            float y1_t = p0.y + sz.y - ((acc1 + v1) / max_tot) * (sz.y - 6.0f);
+                            dl->AddQuadFilled(
+                                ImVec2(x0, y0_b), ImVec2(x1, y1_b),
+                                ImVec2(x1, y1_t), ImVec2(x0, y0_t),
+                                species_imgui_col(muller_species[k], 0.85f)
+                            );
+                            acc0 += v0;
+                            acc1 += v1;
+                        }
+                    }
+                }
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem("3. Lotka-Volterra Phase Portrait")) {
+                ImVec2 sz = ImGui::GetContentRegionAvail();
+                ImVec2 p0 = ImGui::GetCursorScreenPos();
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220), 3.0f);
+                ImGui::InvisibleButton("phase_plot", sz);
+
+                if (hist_herb.size() >= 2) {
+                    float max_h = 20.0f, max_p = 20.0f;
+                    for (size_t i = 0; i < hist_herb.size(); ++i) {
+                        max_h = std::max(max_h, hist_herb[i]);
+                        max_p = std::max(max_p, hist_pred[i]);
+                    }
+                    for (size_t i = 1; i < hist_herb.size(); ++i) {
+                        float x0 = p0.x + 12.0f + (hist_herb[i - 1] / max_h) * (sz.x - 24.0f);
+                        float y0 = p0.y + sz.y - 10.0f - (hist_pred[i - 1] / max_p) * (sz.y - 20.0f);
+                        float x1 = p0.x + 12.0f + (hist_herb[i] / max_h) * (sz.x - 24.0f);
+                        float y1 = p0.y + sz.y - 10.0f - (hist_pred[i] / max_p) * (sz.y - 20.0f);
+                        float a = 0.25f + 0.75f * ((float)i / (float)hist_herb.size());
+                        dl->AddLine(ImVec2(x0, y0), ImVec2(x1, y1), IM_COL32(80, 235, 210, (int)(a * 255)), 2.0f);
+                    }
+                    float hx = p0.x + 12.0f + (hist_herb.back() / max_h) * (sz.x - 24.0f);
+                    float hy = p0.y + sz.y - 10.0f - (hist_pred.back() / max_p) * (sz.y - 20.0f);
+                    dl->AddCircleFilled(ImVec2(hx, hy), 5.0f, IM_COL32(255, 100, 130, 255));
+                }
+                dl->AddText(ImVec2(p0.x + 8, p0.y + 4), IM_COL32(180, 200, 220, 220), "X: Herbivores | Y: Predators");
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem("4. Trait Radar & Diversity")) {
+                ImVec2 sz = ImGui::GetContentRegionAvail();
+                float radar_w = 210.0f;
+                ImVec2 p0 = ImGui::GetCursorScreenPos();
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                ImVec2 center(p0.x + radar_w * 0.5f, p0.y + sz.y * 0.5f);
+                float rad = std::min(radar_w, sz.y) * 0.36f;
+
+                const eid_gene_id_t axes[6] = {
+                    EID_GENE_MAX_SPEED, EID_GENE_BODY_SIZE, EID_GENE_ARMOR,
+                    EID_GENE_CAMOUFLAGE, EID_GENE_METABOLIC_EFFICIENCY, EID_GENE_FOOD_PREFERENCE
+                };
+                const char* ax_lbl[6] = {"Speed", "Size", "Armor", "Camo", "Eff", "Carn"};
+
+                for (int ring = 1; ring <= 3; ++ring) {
+                    dl->AddCircle(center, rad * ((float)ring / 3.0f), IM_COL32(40, 56, 72, 160), 6, 1.0f);
+                }
+
+                ImVec2 pop_pts[6], sel_pts[6];
+                bool has_sel = eid_entity_pool_is_valid(&sim.organisms.pool, selected);
+                for (int k = 0; k < 6; ++k) {
+                    float ang = -1.570796f + (float)k * (6.2831853f / 6.0f);
+                    float cs = std::cos(ang), sn = std::sin(ang);
+                    dl->AddLine(center, ImVec2(center.x + cs * rad, center.y + sn * rad), IM_COL32(55, 75, 95, 180));
+                    dl->AddText(ImVec2(center.x + cs * (rad + 14.0f) - 12.0f, center.y + sn * (rad + 14.0f) - 6.0f),
+                                IM_COL32(180, 200, 220, 220), ax_lbl[k]);
+
+                    float pm = eid_genome_normalize_gene(axes[k], sim.analytics.trait_mean[axes[k]]);
+                    pop_pts[k] = ImVec2(center.x + cs * rad * pm, center.y + sn * rad * pm);
+                    if (has_sel) {
+                        float sv = eid_genome_normalize_gene(axes[k], sim.organisms.genomes[selected.index].genes[axes[k]]);
+                        sel_pts[k] = ImVec2(center.x + cs * rad * sv, center.y + sn * rad * sv);
+                    }
+                }
+                dl->AddPolyline(pop_pts, 6, IM_COL32(140, 170, 255, 220), ImDrawFlags_Closed, 1.8f);
+                if (has_sel) {
+                    dl->AddPolyline(sel_pts, 6, IM_COL32(55, 235, 205, 255), ImDrawFlags_Closed, 2.2f);
+                }
+
+                ImGui::SetCursorScreenPos(ImVec2(p0.x + radar_w + 16.0f, p0.y));
+                if (!hist_entropy.empty()) {
+                    ImGui::PlotLines("##ent", hist_entropy.data(), (int)hist_entropy.size(), 0,
+                                     "Shannon Species Entropy H", 0.0f, 3.5f, ImVec2(sz.x - radar_w - 24.0f, sz.y - 6.0f));
+                }
+                ImGui::EndTabItem();
+            }
+
+            ImGui::EndTabBar();
         }
         ImGui::End();
 
@@ -773,6 +1332,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     }
 
     if (db_store) eid_sqlite_store_close(db_store);
+    glDeleteFramebuffers(1, &scene_fbo);
+    glDeleteTextures(1, &scene_tex);
     glDeleteTextures(1, &tex_nutr);
     glDeleteTextures(1, &tex_tox);
     glDeleteTextures(1, &tex_pher);
@@ -785,6 +1346,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     glDeleteVertexArrays(1, &quad_vao);
     glDeleteProgram(field_prog);
     glDeleteProgram(org_prog);
+    glDeleteProgram(bloom_prog);
 
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplGlfw_Shutdown();

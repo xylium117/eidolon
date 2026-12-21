@@ -4,6 +4,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+static float clamp01(float v) {
+    if (v < 0.0f) return 0.0f;
+    if (v > 1.0f) return 1.0f;
+    return v;
+}
+
 void eid_camera_init(eid_camera_t* cam, float world_w, float world_h, float vp_w, float vp_h) {
     if (!cam) return;
     cam->center_x = world_w * 0.5f;
@@ -76,9 +82,7 @@ uint32_t eid_render_snapshot_build(
     for (uint32_t i = 0; i < store->high_water && out < snap->capacity; ++i) {
         if (!store->pool.alive[i]) continue;
         float max_e = (store->max_energy[i] > 1e-4f) ? store->max_energy[i] : 1.0f;
-        float e_norm = store->energy[i] / max_e;
-        if (e_norm < 0.0f) e_norm = 0.0f;
-        if (e_norm > 1.0f) e_norm = 1.0f;
+        float gut_cap = (store->body_size[i] > 1e-3f) ? (20.0f * store->body_size[i]) : 20.0f;
 
         eid_organism_instance_t* inst = &snap->instances[out++];
         inst->pos_x = store->pos_x[i];
@@ -86,13 +90,18 @@ uint32_t eid_render_snapshot_build(
         inst->vel_x = store->vel_x[i];
         inst->vel_y = store->vel_y[i];
         inst->radius = 2.2f * store->body_size[i];
-        inst->energy_norm = e_norm;
+        inst->energy_norm = clamp01(store->energy[i] / max_e);
         inst->health = store->health[i];
         inst->species_hue = species_to_hue(store->species_id[i]);
         inst->food_pref = store->genomes[i].genes[EID_GENE_FOOD_PREFERENCE];
         inst->behaviour = (float)store->behaviour[i];
         inst->armor = store->genomes[i].genes[EID_GENE_ARMOR];
         inst->infected = store->infected[i] ? 1.0f : 0.0f;
+        inst->detritivory = store->genomes[i].genes[EID_GENE_DETRITIVORY];
+        inst->camouflage = store->genomes[i].genes[EID_GENE_CAMOUFLAGE];
+        inst->gut_norm = clamp01(store->gut_food[i] / gut_cap);
+        inst->growth_stage = store->growth_stage[i];
+        inst->species_id = store->species_id[i];
     }
     snap->count = out;
     snap->tick = tick;

@@ -40,6 +40,11 @@ typedef struct eid_organism_instance {
     float behaviour;
     float armor;
     float infected;
+    float detritivory;
+    float camouflage;
+    float gut_norm;
+    float growth_stage;
+    uint32_t species_id;
 } eid_organism_instance_t;
 
 typedef struct eid_camera {

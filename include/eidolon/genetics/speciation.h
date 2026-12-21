@@ -19,6 +19,9 @@ typedef struct eid_species_record {
     uint32_t member_count;
     uint32_t peak_count;
     bool extinct;
+    uint32_t dominant_gene;
+    float dominant_delta;
+    float divergence_dist;
     eid_genome_t representative;
 } eid_species_record_t;
 
@@ -39,10 +42,6 @@ eid_status_t eid_species_registry_init(
 void eid_species_registry_destroy(eid_species_registry_t* reg);
 void eid_species_registry_reset(eid_species_registry_t* reg);
 
-/**
- * Assigns an organism to its parent species if within distance_threshold,
- * otherwise matches an active species or spawns a new emergent species.
- */
 uint32_t eid_species_classify(
     eid_species_registry_t* reg,
     const eid_genome_t* genome,
@@ -50,9 +49,6 @@ uint32_t eid_species_classify(
     uint64_t tick
 );
 
-/**
- * Recomputes active member counts and flags newly extinct species.
- */
 uint32_t eid_species_update_counts(
     eid_species_registry_t* reg,
     const eid_organism_store_t* store,

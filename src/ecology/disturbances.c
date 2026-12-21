@@ -96,5 +96,10 @@ bool eid_ecology_resolve_predation(
     eid_handle_t prey_h;
     prey_h.index = prey_i;
     prey_h.generation = o->pool.generations[prey_i];
-    return eid_organism_kill(o, prey_h);
+    uint64_t prey_id = o->id[prey_i];
+    if (eid_organism_kill(o, prey_h)) {
+        eid_lineage_record_death(&sim->lineage, prey_id, sim->timestep.tick, EID_DEATH_PREDATION);
+        return true;
+    }
+    return false;
 }
