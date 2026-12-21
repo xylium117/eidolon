@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to **Eidolon** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - 2026-12-21
+
+### Added
+- **GLSL 4.50 Shader Pipeline** (`shaders/`):
+  - Procedural noise (`common/noise.glsl`), SDF primitives (`common/sdf.glsl`), and scientific palettes (`common/colour.glsl`).
+  - Instanced organic organism shaders (`organism/organism.vert`, `organism/organism.frag`).
+  - Multi-layer environmental field heatmap (`environment/field.vert`, `environment/field.frag`) and glow post-process (`effects/bloom.frag`).
+- **Render State & Camera** (`eidolon/rendering/render_state.h`, `src/rendering/render_state.c`):
+  - Packed GPU instance buffer builder, 12 visualization modes, pan/zoom camera transforms, and organism picking.
+- **Expanded Genetics & Speciation**:
+  - Expanded genome to 18 evolvable genes with single-point, uniform, and weighted crossover.
+  - Incremental emergent speciation registry (`eidolon/genetics/speciation.h`, `src/genetics/speciation.c`).
+- **Evolutionary Analytics Engine** (`eidolon/analytics/analytics.h`, `src/analytics/analytics.c`):
+  - Shannon species entropy, per-gene mean/variance, Pearson trait-vs-offspring correlation, and emergence event flags.
+- **Spatial Partitioning Grid** (`eidolon/spatial/spatial_grid.h`, `src/spatial/spatial_grid.c`):
+  - Toroidal-aware uniform grid using flat linked-list arrays with zero per-tick allocations.
+- **SQL Research Schemas & Persistence**:
+  - PostgreSQL schema (`database/schema/001_initial_schema.sql`), SQLite portable schema (`database/schema/001_sqlite_schema.sql`), and analytical/recursive CTE queries (`database/queries/lineage_and_analytics.sql`).
+  - Versioned binary checkpoints (`EID1`, hash-verified save/load for resume & branching) and SQL snapshot export (`src/persistence/checkpoint.c`).
+  - CLI flags: `--save-checkpoint`, `--load-checkpoint`, `--export-sql`.
+- **Benchmarks & Tests**:
+  - Added `eidolon_bench` (`benchmarks/bench_sim.c`) and tests `test_spatial`, `test_analytics`, and `test_checkpoint` (8/8 passing).
+- **CI/CD & Repository Standards**:
+  - GitHub Actions matrix CI for Linux (GCC/Clang + Debug/Release + ASan/UBSan smoke) and Windows (MSVC).
+  - Added `LICENSE` (MIT), `CONTRIBUTING.md`, `CHANGELOG.md`, and `.clang-format`.
+
+## [0.1.0] - 2026-12-21
+
+### Added
+- Core C17 simulation engine (`eidolon_core`) and CMake build system.
+- Deterministic PCG32 PRNG with 6 independent subsystem streams.
+- Linear arena allocator, generational entity handle pool, fixed-timestep accumulator, and FNV-1a 64-bit state hashing.
+- Continuous 2D world with toroidal/reflective/bounded boundaries, nutrient & temperature fields, Gaussian resource clusters, explicit 2D 5-point diffusion with automatic substepping (`0 <= lambda <= 0.20`), and logistic regeneration.
+- 12-gene evolvable genome with deterministic Gaussian mutation and normalized weighted Euclidean distance.
+- Structure-of-Arrays (SoA) organism store and phased fixed-timestep simulation loop.
+- Headless CLI (`eidolon run`) with CSV export and initial 5/5 CTest suite.
+- Architecture and mathematical modeling documentation.
