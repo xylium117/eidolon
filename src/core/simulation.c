@@ -809,6 +809,21 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
                                  : eid_world_consume_nutrient(&sim->world, org->pos_x[i], org->pos_y[i], requested);
             org->gut_food[i] += consumed;
             org->lifetime_food[i] += consumed;
+
+            if (!is_aquatic) {
+                float fruit_req = requested * 0.65f;
+                float fruit_taken = eid_world_consume_fruits(&sim->world, org->pos_x[i], org->pos_y[i], fruit_req);
+                if (fruit_taken > 0.0f) {
+                    org->gut_food[i] += fruit_taken * 1.35f;
+                    org->lifetime_food[i] += fruit_taken;
+                    eid_world_deposit_seed(&sim->world, org->pos_x[i] + vx * 0.5f, org->pos_y[i] + vy * 0.5f, fruit_taken * 0.18f);
+                }
+                if (size >= 0.85f || org->genomes[i].genes[EID_GENE_TOXICITY_RESISTANCE] >= 0.35f) {
+                    float shrub_taken = eid_world_consume_shrubs(&sim->world, org->pos_x[i], org->pos_y[i], requested * 0.45f);
+                    org->gut_food[i] += shrub_taken * 0.85f;
+                    org->lifetime_food[i] += shrub_taken;
+                }
+            }
         }
 
         /* 2. Detritivory: scavengers feed on decaying carrion! */
@@ -860,6 +875,7 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
                     org->energy[h] -= pay;
                     org->energy[i] += pay * 0.92f + (org->infected[h] ? 0.35f * dt : 0.0f);
                     eid_world_deposit_nutrient(&sim->world, org->pos_x[i], org->pos_y[i], 0.06f * dt);
+                    eid_world_deposit_seed(&sim->world, org->pos_x[i], org->pos_y[i], 0.12f * dt);
                     sim->stats.symbiosis_events += 1ULL;
                     eid_food_web_record(
                         &sim->food_web, org->species_id[i], org->species_id[h],

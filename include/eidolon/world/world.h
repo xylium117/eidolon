@@ -50,6 +50,8 @@ typedef struct eid_world {
     float* microbes;            /* Soil microbial decomposer biomass [0, 1] */
     float* flow_x;              /* Downhill water/river current X [-1, 1] */
     float* flow_y;              /* Downhill water/river current Y [-1, 1] */
+    float* shrubs;              /* Hardy woody shrubs [0, max_cell_nutrient] */
+    float* fruits;              /* Seasonal fruit/nectar biomass [0, max_cell_nutrient * 0.5] */
     float storm_x;              /* Moving weather front center X (world units) */
     float storm_y;              /* Moving weather front center Y (world units) */
     float storm_radius;         /* Moving weather front radius (world units) */
@@ -97,6 +99,11 @@ bool eid_world_is_mountain(const eid_world_t* world, float x, float y);
 float eid_world_consume_nutrient(eid_world_t* world, float x, float y, float requested);
 float eid_world_consume_plankton(eid_world_t* world, float x, float y, float requested);
 float eid_world_consume_carrion(eid_world_t* world, float x, float y, float requested);
+float eid_world_sample_shrubs(const eid_world_t* world, float x, float y);
+float eid_world_sample_fruits(const eid_world_t* world, float x, float y);
+float eid_world_consume_shrubs(eid_world_t* world, float x, float y, float requested);
+float eid_world_consume_fruits(eid_world_t* world, float x, float y, float requested);
+void eid_world_deposit_seed(eid_world_t* world, float x, float y, float amount);
 void eid_world_deposit_nutrient(eid_world_t* world, float x, float y, float amount);
 void eid_world_deposit_carrion(eid_world_t* world, float x, float y, float amount);
 void eid_world_deposit_toxicity(eid_world_t* world, float x, float y, float amount);

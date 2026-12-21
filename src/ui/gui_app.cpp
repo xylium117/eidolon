@@ -53,6 +53,7 @@ layout(binding = 4) uniform sampler2D u_carrion_tex;
 layout(binding = 5) uniform sampler2D u_elevation_tex;
 layout(binding = 6) uniform sampler2D u_plankton_tex;
 layout(binding = 7) uniform sampler2D u_microbes_tex;
+layout(binding = 8) uniform sampler2D u_fruits_tex;
 
 uniform vec4 u_world_rect;
 uniform vec4 u_storm;
@@ -102,6 +103,7 @@ void main() {
     float el = clamp(texture(u_elevation_tex, v_uv).r, 0.0, 1.0);
     float pl = clamp(texture(u_plankton_tex, v_uv).r / max(u_nutrient_scale, 1e-4), 0.0, 1.0);
     float mic = clamp(texture(u_microbes_tex, v_uv).r, 0.0, 1.0);
+    float fr = clamp(texture(u_fruits_tex, v_uv).r / max(u_nutrient_scale * 0.4, 1e-4), 0.0, 1.0);
 
     // Procedural biome base: water basins (caustics) -> fertile plains -> alpine ridges
     float water_mask = 1.0 - smoothstep(0.20, 0.32, el);
@@ -122,6 +124,8 @@ void main() {
     vec3 flora = nutrient_palette(n) * (0.85 + 0.30 * flora_tex);
     vec3 col = mix(terrain, flora, clamp(u_nutrient_w, 0.0, 1.0) * (0.45 + 0.50 * n) * (1.0 - water_mask * 0.7));
     col += vec3(0.14, 0.30, 0.10) * mic * (1.0 - water_mask) * 0.20;
+    float fruit_speck = smoothstep(0.45, 0.90, vnoise(v_uv * 58.0));
+    col += vec3(0.95, 0.58, 0.22) * fr * (0.40 + 0.60 * fruit_speck) * (1.0 - water_mask) * clamp(u_nutrient_w, 0.0, 1.0) * 0.55;
     col += vec3(0.08, 0.62, 0.56) * pl * water_mask * clamp(u_nutrient_w, 0.0, 1.0) * 0.85;
 
     // Decaying carrion amber clusters
@@ -1229,6 +1233,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     GLuint tex_elev = create_field_texture(gw, gh);
     GLuint tex_plank = create_field_texture(gw, gh);
     GLuint tex_microbes = create_field_texture(gw, gh);
+    GLuint tex_fruits = create_field_texture(gw, gh);
 
     eid_sqlite_store_t* db_store = nullptr;
     bool db_recording = false;
@@ -1394,6 +1399,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.plankton);
         glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, tex_microbes);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.microbes);
+        glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, tex_fruits);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.fruits);
 
         uint32_t inst_count = eid_render_snapshot_build(&snap, &sim.organisms, sim.stats.tick, (eid_vis_mode_t)vis_mode);
         glBindBuffer(GL_ARRAY_BUFFER, inst_vbo);
@@ -1977,6 +1984,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     glDeleteTextures(1, &tex_elev);
     glDeleteTextures(1, &tex_plank);
     glDeleteTextures(1, &tex_microbes);
+    glDeleteTextures(1, &tex_fruits);
     glDeleteBuffers(1, &inst_vbo);
     glDeleteBuffers(1, &quad_vbo);
     glDeleteVertexArrays(1, &org_vao);

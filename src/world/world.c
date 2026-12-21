@@ -137,6 +137,8 @@ static void populate_world_fields(eid_world_t* world, eid_rng_t* rng) {
             world->alarm_pheromone[idx] = 0.0f;
             world->carrion[idx] = 0.0f;
             world->microbes[idx] = (elev >= 0.26f) ? clamp_f32(0.15f + 0.35f * moist, 0.05f, 0.65f) : 0.05f;
+            world->shrubs[idx] = (elev >= 0.28f) ? clamp_f32(base_n * 0.25f * (0.4f + 0.6f * moist), 0.0f, max_n) : 0.0f;
+            world->fruits[idx] = (elev >= 0.28f) ? clamp_f32(base_n * 0.10f * moist, 0.0f, max_n * 0.5f) : 0.0f;
         }
     }
     eid_world_compute_flow(world);
@@ -204,11 +206,14 @@ eid_status_t eid_world_init(eid_world_t* world, const eid_world_config_t* config
     world->microbes = (float*)calloc(world->cell_count, sizeof(float));
     world->flow_x = (float*)calloc(world->cell_count, sizeof(float));
     world->flow_y = (float*)calloc(world->cell_count, sizeof(float));
+    world->shrubs = (float*)calloc(world->cell_count, sizeof(float));
+    world->fruits = (float*)calloc(world->cell_count, sizeof(float));
     if (!world->nutrients || !world->nutrients_scratch || !world->temperature ||
         !world->toxicity || !world->pheromone || !world->carrion ||
         !world->plankton || !world->alarm_pheromone ||
         !world->elevation || !world->moisture ||
-        !world->microbes || !world->flow_x || !world->flow_y) {
+        !world->microbes || !world->flow_x || !world->flow_y ||
+        !world->shrubs || !world->fruits) {
         eid_world_destroy(world);
         return EID_ERR_OUT_OF_MEMORY;
     }
@@ -232,6 +237,8 @@ void eid_world_destroy(eid_world_t* world) {
     free(world->microbes);
     free(world->flow_x);
     free(world->flow_y);
+    free(world->shrubs);
+    free(world->fruits);
     memset(world, 0, sizeof(*world));
 }
 
@@ -462,6 +469,44 @@ void eid_world_deposit_toxicity(eid_world_t* world, float x, float y, float amou
     if (amount <= 0.0f) return;
     uint32_t idx = eid_world_cell_index(world, x, y);
     world->toxicity[idx] = clamp_f32(world->toxicity[idx] + amount, 0.0f, 1.0f);
+}
+
+float eid_world_sample_shrubs(const eid_world_t* world, float x, float y) {
+    if (!world || !world->shrubs) return 0.0f;
+    return world->shrubs[eid_world_cell_index(world, x, y)];
+}
+
+float eid_world_sample_fruits(const eid_world_t* world, float x, float y) {
+    if (!world || !world->fruits) return 0.0f;
+    return world->fruits[eid_world_cell_index(world, x, y)];
+}
+
+float eid_world_consume_shrubs(eid_world_t* world, float x, float y, float requested) {
+    if (!world || !world->shrubs || requested <= 0.0f) return 0.0f;
+    uint32_t idx = eid_world_cell_index(world, x, y);
+    float available = world->shrubs[idx];
+    float taken = (requested < available) ? requested : available;
+    if (taken < 0.0f) taken = 0.0f;
+    world->shrubs[idx] = available - taken;
+    return taken;
+}
+
+float eid_world_consume_fruits(eid_world_t* world, float x, float y, float requested) {
+    if (!world || !world->fruits || requested <= 0.0f) return 0.0f;
+    uint32_t idx = eid_world_cell_index(world, x, y);
+    float available = world->fruits[idx];
+    float taken = (requested < available) ? requested : available;
+    if (taken < 0.0f) taken = 0.0f;
+    world->fruits[idx] = available - taken;
+    return taken;
+}
+
+void eid_world_deposit_seed(eid_world_t* world, float x, float y, float amount) {
+    if (!world || !world->shrubs || amount <= 0.0f) return;
+    uint32_t idx = eid_world_cell_index(world, x, y);
+    if (world->elevation[idx] < 0.28f) return;
+    world->shrubs[idx] = clamp_f32(world->shrubs[idx] + amount, 0.0f, world->config.max_cell_nutrient);
+    world->nutrients[idx] = clamp_f32(world->nutrients[idx] + amount * 0.25f, 0.0f, world->config.max_cell_nutrient);
 }
 
 void eid_world_deposit_pheromone(eid_world_t* world, float x, float y, float amount) {
@@ -713,15 +758,34 @@ void eid_world_regenerate_nutrients(eid_world_t* world, float dt) {
             eid_vec2_t ds = eid_world_delta(world, storm_center, eid_vec2_make(px, py));
             float storm_boost = (storm_r2 > 1.0f && (ds.x * ds.x + ds.y * ds.y) < storm_r2) ? 1.55f : 1.0f;
 
-            /* Terrestrial flora on land */
+            /* Terrestrial flora on land: fast grass/nutrients + hardy shrubs + seasonal fruits */
             if (elev >= 0.26f) {
                 float n = world->nutrients[i];
                 float fertility = (0.40f + 0.85f * world->moisture[i]) * world->rainfall * storm_boost;
                 float headroom = (max_n > 0.0f) ? (1.0f - n / max_n) : 0.0f;
                 float growth = r * fertility * headroom * (n + 0.30f) * dt;
                 world->nutrients[i] = clamp_f32(n + growth, 0.0f, max_n);
+
+                if (elev >= 0.28f) {
+                    float sh = world->shrubs[i];
+                    float sh_headroom = (max_n > 0.0f) ? (1.0f - sh / max_n) : 0.0f;
+                    float sh_growth = r * 0.38f * (0.55f + 0.45f * world->moisture[i]) * sh_headroom * (sh + 0.15f) * dt;
+                    world->shrubs[i] = clamp_f32(sh + sh_growth, 0.0f, max_n);
+
+                    float max_fr = max_n * 0.5f;
+                    float fr = world->fruits[i];
+                    float fr_cap = clamp_f32(sh * 0.55f, 0.0f, max_fr);
+                    if (fr < fr_cap) {
+                        float fr_growth = r * 0.45f * world->moisture[i] * storm_boost * (1.0f - fr / (max_fr > 0.0f ? max_fr : 1.0f)) * (sh * 0.25f) * dt;
+                        world->fruits[i] = clamp_f32(fr + fr_growth, 0.0f, fr_cap);
+                    } else {
+                        world->fruits[i] *= expf(-0.04f * dt);
+                    }
+                }
             } else {
                 world->nutrients[i] *= expf(-0.08f * dt);
+                world->shrubs[i] *= expf(-0.08f * dt);
+                world->fruits[i] *= expf(-0.12f * dt);
             }
             sum += (double)world->nutrients[i];
 
@@ -766,6 +830,8 @@ uint64_t eid_world_hash(const eid_world_t* world, uint64_t hash) {
         hash = eid_hash_f32(hash, world->carrion[i]);
         hash = eid_hash_f32(hash, world->plankton[i]);
         hash = eid_hash_f32(hash, world->microbes[i]);
+        hash = eid_hash_f32(hash, world->shrubs[i]);
+        hash = eid_hash_f32(hash, world->fruits[i]);
     }
     hash = eid_hash_f32(hash, world->storm_x);
     hash = eid_hash_f32(hash, world->storm_y);
