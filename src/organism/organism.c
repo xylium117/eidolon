@@ -95,7 +95,7 @@ eid_status_t eid_organism_store_init(eid_organism_store_t* store, uint32_t capac
     EID_ALLOC_ARRAY(store, genomes, eid_genome_t, capacity);
     EID_ALLOC_ARRAY(store, diploids, eid_diploid_genome_t, capacity);
     EID_ALLOC_ARRAY(store, brains, eid_neural_net_t, capacity);
-    store->nn_hidden = (float(*)[EID_NN_HIDDEN])calloc(capacity, sizeof(*store->nn_hidden));
+    store->nn_hidden = (float (*)[EID_NN_HIDDEN])calloc(capacity, sizeof(*store->nn_hidden));
     if (!store->nn_hidden) {
         eid_organism_store_destroy(store);
         return EID_ERR_OUT_OF_MEMORY;
