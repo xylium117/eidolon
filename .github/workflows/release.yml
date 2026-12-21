@@ -82,9 +82,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Configure & Build
+      - name: Install GUI & SQLite3 dependencies (Windows vcpkg)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          C:\vcpkg\vcpkg.exe install glfw3:x64-windows glad:x64-windows "imgui[core,glfw-binding,opengl3-binding]:x64-windows" unofficial-sqlite3:x64-windows
+
+      - name: Configure & Build (Unix)
+        if: runner.os != 'Windows'
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEIDOLON_BUILD_TESTS=OFF -DEIDOLON_ENABLE_GUI=OFF -DEIDOLON_ENABLE_SQLITE=OFF
+          cmake --build build --config Release --parallel
+
+      - name: Configure & Build (Windows with GUI)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake -DEIDOLON_BUILD_TESTS=OFF
           cmake --build build --config Release --parallel
 
       - name: Stage artifact (Unix)
