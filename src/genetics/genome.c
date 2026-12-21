@@ -1,6 +1,7 @@
 #include "eidolon/genetics/genome.h"
 
 #include <math.h>
+#include <stddef.h>
 
 static const eid_gene_spec_t EID_GENE_SPECS[EID_GENE_COUNT] = {
     /* name,                   min,    max,     default,  weight */
