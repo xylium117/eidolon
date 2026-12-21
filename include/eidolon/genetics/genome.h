@@ -34,6 +34,8 @@ typedef enum eid_gene_id {
     EID_GENE_IMMUNITY_LOCUS,        /* MHC-like antigenic profile [0, 1] */
     EID_GENE_DETRITIVORY,           /* Ability to digest decaying carrion [0, 1] */
     EID_GENE_GROWTH_RATE,           /* Juvenile-to-adult growth investment [0.2, 1.0] */
+    EID_GENE_SYMBIOSIS,             /* Mutualistic cleaner/pollinator trait [0, 1] */
+    EID_GENE_PARASITISM,            /* Non-lethal energy-siphoning parasite trait [0, 1] */
     EID_GENE_COUNT
 } eid_gene_id_t;
 

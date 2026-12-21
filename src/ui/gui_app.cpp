@@ -658,7 +658,9 @@ enum class WorldTool {
     DropToxicity = 2,
     SpawnHerbivore = 3,
     SpawnPredator = 4,
-    SpawnScavenger = 5
+    SpawnScavenger = 5,
+    SpawnSymbiont = 6,
+    SpawnParasite = 7
 };
 
 struct GuiInputState {
@@ -825,6 +827,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     eid_handle_t selected = eid_handle_invalid();
     bool follow_selected = false;
     bool show_phylo_tree = true;
+    bool show_rel_arcs = true;
     uint32_t highlight_species_id = 0U;
     char status_msg[128] = "Ready";
 
@@ -890,6 +893,10 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                     (void)eid_simulation_spawn_guild(&sim, wp.x, wp.y, 1);
                 } else if (tool == WorldTool::SpawnScavenger) {
                     (void)eid_simulation_spawn_guild(&sim, wp.x, wp.y, 2);
+                } else if (tool == WorldTool::SpawnSymbiont) {
+                    (void)eid_simulation_spawn_guild(&sim, wp.x, wp.y, 4);
+                } else if (tool == WorldTool::SpawnParasite) {
+                    (void)eid_simulation_spawn_guild(&sim, wp.x, wp.y, 5);
                 }
             }
         }
@@ -999,6 +1006,31 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
+        /* World-Space Live Ecological Relationship Arcs (Predation, Symbiosis, Parasitism) */
+        if (show_rel_arcs && sim.food_web.arc_count > 0U) {
+            ImDrawList* bg = ImGui::GetBackgroundDrawList();
+            for (uint32_t a = 0; a < sim.food_web.arc_count; ++a) {
+                const eid_rel_arc_t& arc = sim.food_web.arcs[a];
+                /* Skip arcs that wrap across the entire toroidal screen */
+                if (std::fabs(arc.x1 - arc.x2) > sim.world.config.width * 0.4f ||
+                    std::fabs(arc.y1 - arc.y2) > sim.world.config.height * 0.4f) {
+                    continue;
+                }
+                eid_vec2_t p1 = eid_camera_world_to_screen(&cam, arc.x1, arc.y1);
+                eid_vec2_t p2 = eid_camera_world_to_screen(&cam, arc.x2, arc.y2);
+                ImU32 col = IM_COL32(255, 70, 95, 220);
+                float thick = 2.0f;
+                if (arc.type == EID_REL_SYMBIOSIS) {
+                    col = IM_COL32(55, 240, 175, 195);
+                    thick = 1.6f;
+                } else if (arc.type == EID_REL_PARASITISM) {
+                    col = IM_COL32(195, 95, 255, 200);
+                    thick = 1.6f;
+                }
+                bg->AddLine(ImVec2(p1.x, p1.y), ImVec2(p2.x, p2.y), col, thick);
+            }
+        }
+
         /* World-Space Selected Organism HUD Reticle */
         if (eid_entity_pool_is_valid(&sim.organisms.pool, selected)) {
             uint32_t idx = selected.index;
@@ -1052,6 +1084,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::RadioButton("Herbivore", &t_int, 3); ImGui::SameLine();
         ImGui::RadioButton("Predator", &t_int, 4); ImGui::SameLine();
         ImGui::RadioButton("Scavenger", &t_int, 5);
+        ImGui::RadioButton("Symbiont", &t_int, 6); ImGui::SameLine();
+        ImGui::RadioButton("Parasite", &t_int, 7);
         tool = (WorldTool)t_int;
         ImGui::SliderFloat("Brush Radius", &brush_radius, 6.0f, 64.0f);
 
@@ -1078,6 +1112,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::SliderFloat("Pheromones", &w_pheromone, 0.0f, 1.0f);
         ImGui::SliderFloat("Temperature", &w_temperature, 0.0f, 1.0f);
         ImGui::Checkbox("Show Mutation Tree Window", &show_phylo_tree);
+        ImGui::Checkbox("Show Relationship Arcs", &show_rel_arcs);
 
         ImGui::SeparatorText("Environmental Disturbances");
         if (ImGui::Button("Collapse -50%")) eid_disturbance_apply(&sim, EID_DISTURB_RESOURCE_COLLAPSE, 0.50f);
@@ -1165,12 +1200,13 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::SetNextWindowSize(ImVec2((float)fb_w - 24.0f, 212.0f), ImGuiCond_FirstUseEver);
         ImGui::Begin("Scientific Figures & Biosphere Analytics");
         ImGui::Text(
-            "Tick: %llu | Pop: %u (H:%u P:%u S:%u Inf:%u) | Species: %u | SexBirths: %llu/%llu | Light: %.0f%% | dT: %+.1fC | FPS: %.1f",
+            "Tick: %llu | Pop: %u (H:%u P:%u S:%u Sym:%u Par:%u Inf:%u) | Species: %u | Sex: %llu/%llu | Light: %.0f%% | FPS: %.1f",
             (unsigned long long)sim.stats.tick,
             sim.stats.population, sim.stats.herbivore_count, sim.stats.predator_count,
-            sim.stats.scavenger_count, sim.stats.infected_count, sim.stats.active_species,
+            sim.stats.scavenger_count, sim.stats.symbiont_count, sim.stats.parasite_count,
+            sim.stats.infected_count, sim.stats.active_species,
             (unsigned long long)sim.stats.sexual_births, (unsigned long long)sim.stats.total_births,
-            sim.stats.current_light * 100.0f, sim.stats.seasonal_temp_offset, ImGui::GetIO().Framerate
+            sim.stats.current_light * 100.0f, ImGui::GetIO().Framerate
         );
 
         if (ImGui::BeginTabBar("FiguresTabBar")) {
@@ -1319,6 +1355,72 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                     ImGui::PlotLines("##ent", hist_entropy.data(), (int)hist_entropy.size(), 0,
                                      "Shannon Species Entropy H", 0.0f, 3.5f, ImVec2(sz.x - radar_w - 24.0f, sz.y - 6.0f));
                 }
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem("5. Food Web & Relationships")) {
+                ImVec2 sz = ImGui::GetContentRegionAvail();
+                ImVec2 p0 = ImGui::GetCursorScreenPos();
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220), 3.0f);
+                ImGui::InvisibleButton("foodweb_canvas", sz);
+
+                /* Collect up to 16 active species for circular food-web layout */
+                uint32_t act_ids[16];
+                uint32_t act_cnt = 0U;
+                ImVec2 act_pos[16];
+                for (uint32_t i = 0; i < sim.species.count && act_cnt < 16U; ++i) {
+                    if (!sim.species.records[i].extinct && sim.species.records[i].member_count > 0U) {
+                        act_ids[act_cnt++] = sim.species.records[i].species_id;
+                    }
+                }
+
+                ImVec2 center(p0.x + sz.x * 0.42f, p0.y + sz.y * 0.52f);
+                float ring_r = std::min(sz.x * 0.32f, sz.y * 0.38f);
+                for (uint32_t k = 0; k < act_cnt; ++k) {
+                    float ang = -1.570796f + (float)k * (6.2831853f / (float)act_cnt);
+                    act_pos[k] = ImVec2(center.x + std::cos(ang) * ring_r, center.y + std::sin(ang) * ring_r);
+                }
+
+                auto find_node = [&](uint32_t sid) -> int {
+                    for (uint32_t k = 0; k < act_cnt; ++k) {
+                        if (act_ids[k] == sid) return (int)k;
+                    }
+                    return -1;
+                };
+
+                for (uint32_t e = 0; e < sim.food_web.edge_count; ++e) {
+                    const eid_rel_edge_t& ed = sim.food_web.edges[e];
+                    int s_idx = find_node(ed.src_species);
+                    int d_idx = find_node(ed.dst_species);
+                    if (s_idx < 0 || d_idx < 0) continue;
+                    ImU32 ecol = IM_COL32(245, 70, 95, 200);
+                    if (ed.type == EID_REL_SYMBIOSIS) ecol = IM_COL32(55, 235, 175, 200);
+                    else if (ed.type == EID_REL_PARASITISM) ecol = IM_COL32(190, 95, 255, 200);
+                    float w = std::clamp(1.2f + std::sqrt(ed.strength) * 0.5f, 1.2f, 4.5f);
+                    dl->AddLine(act_pos[s_idx], act_pos[d_idx], ecol, w);
+                }
+
+                for (uint32_t k = 0; k < act_cnt; ++k) {
+                    const eid_species_record_t& rec = sim.species.records[act_ids[k] - 1U];
+                    float nr = std::clamp(5.0f + std::sqrt((float)rec.member_count) * 0.55f, 5.0f, 14.0f);
+                    dl->AddCircleFilled(act_pos[k], nr, species_imgui_col(rec.species_id, 0.95f));
+                    dl->AddCircle(act_pos[k], nr + 1.5f, IM_COL32(220, 240, 255, 160), 16, 1.0f);
+                    char lbl[24];
+                    std::snprintf(lbl, sizeof(lbl), "#%u (%u)", rec.species_id, rec.member_count);
+                    dl->AddText(ImVec2(act_pos[k].x + nr + 3.0f, act_pos[k].y - 6.0f), IM_COL32(210, 225, 240, 230), lbl);
+                }
+
+                float lx = p0.x + sz.x * 0.72f;
+                dl->AddText(ImVec2(lx, p0.y + 8), IM_COL32(245, 70, 95, 240), "Crimson: Predation (Pred -> Prey)");
+                dl->AddText(ImVec2(lx, p0.y + 26), IM_COL32(55, 235, 175, 240), "Emerald: Symbiosis (Cleaner <-> Host)");
+                dl->AddText(ImVec2(lx, p0.y + 44), IM_COL32(190, 95, 255, 240), "Violet: Parasitism (Parasite -> Host)");
+                char sbuf[96];
+                std::snprintf(sbuf, sizeof(sbuf), "Active Edges: %u | Sym Events: %llu | Par Events: %llu",
+                              sim.food_web.edge_count,
+                              (unsigned long long)sim.stats.symbiosis_events,
+                              (unsigned long long)sim.stats.parasitism_events);
+                dl->AddText(ImVec2(lx, p0.y + 68), IM_COL32(180, 200, 220, 220), sbuf);
                 ImGui::EndTabItem();
             }
 

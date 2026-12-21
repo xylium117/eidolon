@@ -27,7 +27,9 @@ static const eid_gene_spec_t EID_GENE_SPECS[EID_GENE_COUNT] = {
     {"camouflage",             0.0f,    1.0f,    0.20f,   1.0f},
     {"immunity_locus",         0.0f,    1.0f,    0.50f,   0.6f},
     {"detritivory",            0.0f,    1.0f,    0.15f,   1.3f},
-    {"growth_rate",            0.2f,    1.0f,    0.55f,   0.8f}
+    {"growth_rate",            0.2f,    1.0f,    0.55f,   0.8f},
+    {"symbiosis",              0.0f,    1.0f,    0.20f,   1.1f},
+    {"parasitism",             0.0f,    1.0f,    0.10f,   1.1f}
 };
 
 static float clamp_f32(float v, float lo, float hi) {

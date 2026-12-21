@@ -104,10 +104,13 @@ eid_handle_t eid_simulation_spawn_guild(
         /* Strict Carnivore Predator */
         g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.78f, 0.96f);
         g.genes[EID_GENE_AGGRESSION] = eid_rng_range_f32(&sim->rng.init, 0.70f, 0.95f);
-        g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 1.35f, 1.95f);
+        g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 1.35f, 1.90f);
         g.genes[EID_GENE_MAX_SPEED] = eid_rng_range_f32(&sim->rng.init, 40.0f, 62.0f);
+        g.genes[EID_GENE_REPRO_THRESHOLD] = eid_rng_range_f32(&sim->rng.init, 130.0f, 175.0f);
         g.genes[EID_GENE_DETRITIVORY] = eid_rng_range_f32(&sim->rng.init, 0.05f, 0.20f);
         g.genes[EID_GENE_ARMOR] = eid_rng_range_f32(&sim->rng.init, 0.10f, 0.30f);
+        g.genes[EID_GENE_SYMBIOSIS] = 0.05f;
+        g.genes[EID_GENE_PARASITISM] = 0.05f;
     } else if (guild == 2) {
         /* Detritivore / Scavenger */
         g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.10f, 0.30f);
@@ -115,6 +118,8 @@ eid_handle_t eid_simulation_spawn_guild(
         g.genes[EID_GENE_TOXICITY_RESISTANCE] = eid_rng_range_f32(&sim->rng.init, 0.55f, 0.90f);
         g.genes[EID_GENE_ARMOR] = eid_rng_range_f32(&sim->rng.init, 0.35f, 0.65f);
         g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 0.75f, 1.25f);
+        g.genes[EID_GENE_SYMBIOSIS] = 0.10f;
+        g.genes[EID_GENE_PARASITISM] = 0.05f;
     } else if (guild == 3) {
         /* Armored Temperate/Warm Grazer */
         g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.02f, 0.15f);
@@ -122,6 +127,24 @@ eid_handle_t eid_simulation_spawn_guild(
         g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 1.05f, 1.50f);
         g.genes[EID_GENE_METABOLIC_EFFICIENCY] = eid_rng_range_f32(&sim->rng.init, 1.15f, 1.65f);
         g.genes[EID_GENE_DETRITIVORY] = eid_rng_range_f32(&sim->rng.init, 0.05f, 0.20f);
+        g.genes[EID_GENE_SYMBIOSIS] = 0.15f;
+        g.genes[EID_GENE_PARASITISM] = 0.05f;
+    } else if (guild == 4) {
+        /* Mutualistic Symbiont Cleaner & Pollinator */
+        g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.04f, 0.18f);
+        g.genes[EID_GENE_SYMBIOSIS] = eid_rng_range_f32(&sim->rng.init, 0.75f, 0.96f);
+        g.genes[EID_GENE_SOCIAL_ATTRACTION] = eid_rng_range_f32(&sim->rng.init, 0.65f, 0.95f);
+        g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 0.58f, 0.85f);
+        g.genes[EID_GENE_METABOLIC_EFFICIENCY] = eid_rng_range_f32(&sim->rng.init, 1.20f, 1.70f);
+        g.genes[EID_GENE_PARASITISM] = 0.02f;
+    } else if (guild == 5) {
+        /* Macro-Parasite */
+        g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.12f, 0.32f);
+        g.genes[EID_GENE_PARASITISM] = eid_rng_range_f32(&sim->rng.init, 0.78f, 0.98f);
+        g.genes[EID_GENE_SOCIAL_ATTRACTION] = eid_rng_range_f32(&sim->rng.init, 0.60f, 0.90f);
+        g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 0.55f, 0.80f);
+        g.genes[EID_GENE_MAX_SPEED] = eid_rng_range_f32(&sim->rng.init, 36.0f, 56.0f);
+        g.genes[EID_GENE_SYMBIOSIS] = 0.02f;
     } else {
         /* Agile Camouflaged Grazer */
         g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.02f, 0.16f);
@@ -130,6 +153,8 @@ eid_handle_t eid_simulation_spawn_guild(
         g.genes[EID_GENE_MAX_SPEED] = eid_rng_range_f32(&sim->rng.init, 32.0f, 52.0f);
         g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 0.70f, 1.05f);
         g.genes[EID_GENE_DETRITIVORY] = eid_rng_range_f32(&sim->rng.init, 0.05f, 0.20f);
+        g.genes[EID_GENE_SYMBIOSIS] = 0.15f;
+        g.genes[EID_GENE_PARASITISM] = 0.05f;
     }
     eid_genome_clamp(&g);
 
@@ -179,23 +204,27 @@ static void spawn_initial_population(eid_simulation_t* sim) {
     uint32_t pred_n = sim->config.predation_enabled
                           ? (uint32_t)(total * sim->config.initial_predator_fraction)
                           : 0U;
-    uint32_t scav_n = total / 6U;
+    uint32_t scav_n = total / 7U;
+    uint32_t sym_n  = total / 7U;
+    uint32_t par_n  = total / 9U;
 
     for (uint32_t i = 0; i < total; ++i) {
         float x = eid_rng_range_f32(&sim->rng.init, 0.0f, sim->world.config.width);
         float y = eid_rng_range_f32(&sim->rng.init, 0.0f, sim->world.config.height);
         int guild = 0;
         if (i < pred_n) {
-            guild = 1; /* Strict carnivore predator */
+            guild = 1; /* Carnivore Predator */
         } else if (i < pred_n + scav_n) {
-            guild = 2; /* Scavenger / detritivore */
+            guild = 2; /* Scavenger / Detritivore */
+        } else if (i < pred_n + scav_n + sym_n) {
+            guild = 4; /* Mutualistic Symbiont */
+        } else if (i < pred_n + scav_n + sym_n + par_n) {
+            guild = 5; /* Macro-Parasite */
         } else if ((i & 1U) == 0U) {
-            /* Warm-band armored grazer */
             y = eid_rng_range_f32(&sim->rng.init, sim->world.config.height * 0.28f, sim->world.config.height * 0.72f);
-            guild = 3;
+            guild = 3; /* Armored Grazer */
         } else {
-            /* Cool-band agile camouflaged grazer */
-            guild = 0;
+            guild = 0; /* Agile Camouflaged Grazer */
         }
         (void)eid_simulation_spawn_guild(sim, x, y, guild);
     }
@@ -206,7 +235,7 @@ static void collect_statistics(eid_simulation_t* sim) {
     uint32_t prev_pop = sim->stats.population;
     uint32_t prev_species = sim->stats.active_species;
 
-    uint32_t alive = 0U, herbs = 0U, preds = 0U, scavs = 0U, inf = 0U;
+    uint32_t alive = 0U, herbs = 0U, preds = 0U, scavs = 0U, syms = 0U, pars = 0U, inf = 0U;
     double sum_energy = 0.0, sum_gen = 0.0, sum_age = 0.0;
     double sum_speed = 0.0, sum_size = 0.0, sum_eff = 0.0, sum_sense = 0.0;
     double trait_sum[EID_GENE_COUNT] = {0.0};
@@ -217,7 +246,11 @@ static void collect_statistics(eid_simulation_t* sim) {
         alive += 1U;
         float fp = org->genomes[i].genes[EID_GENE_FOOD_PREFERENCE];
         float det = org->genomes[i].genes[EID_GENE_DETRITIVORY];
+        float sym = org->genomes[i].genes[EID_GENE_SYMBIOSIS];
+        float par = org->genomes[i].genes[EID_GENE_PARASITISM];
         if (fp >= 0.55f) preds += 1U;
+        else if (sym >= 0.55f) syms += 1U;
+        else if (par >= 0.55f) pars += 1U;
         else if (det >= 0.55f) scavs += 1U;
         else herbs += 1U;
         if (org->infected[i]) inf += 1U;
@@ -245,6 +278,8 @@ static void collect_statistics(eid_simulation_t* sim) {
     sim->stats.herbivore_count = herbs;
     sim->stats.predator_count = preds;
     sim->stats.scavenger_count = scavs;
+    sim->stats.symbiont_count = syms;
+    sim->stats.parasite_count = pars;
     sim->stats.infected_count = inf;
     sim->stats.active_species = sim->species.active_count;
     sim->stats.total_species = sim->species.count;
@@ -350,6 +385,7 @@ eid_status_t eid_simulation_init(eid_simulation_t* sim, const eid_sim_config_t* 
         sim->thread_pool = eid_thread_pool_create(sim->config.worker_threads);
     }
 
+    eid_food_web_reset(&sim->food_web);
     spawn_initial_population(sim);
     eid_spatial_grid_rebuild(&sim->spatial_grid, &sim->organisms);
     collect_statistics(sim);
@@ -381,9 +417,11 @@ void eid_simulation_reset(eid_simulation_t* sim) {
     eid_organism_store_reset(&sim->organisms);
     eid_species_registry_reset(&sim->species);
     eid_lineage_log_reset(&sim->lineage);
+    eid_food_web_reset(&sim->food_web);
     memset(&sim->stats, 0, sizeof(sim->stats));
     sim->paused = false;
 
+    eid_food_web_reset(&sim->food_web);
     spawn_initial_population(sim);
     eid_spatial_grid_rebuild(&sim->spatial_grid, &sim->organisms);
     collect_statistics(sim);
@@ -498,9 +536,16 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
                     threat_dir = eid_vec2_make(-delta.x / dist, -delta.y / dist);
                 }
 
-                /* Prey: camouflaged prey have reduced effective detection range! */
-                float detect_r = sense_r * (1.0f - 0.55f * other_camo);
-                if (my_pref >= 0.50f && my_mass >= other_mass * 0.75f &&
+                /* Prey: camouflaged prey + dense vegetation cover reduce predator detection range! */
+                float n_cover = clamp_f32(
+                    eid_world_sample_nutrient(&sim->world, org->pos_x[j], org->pos_y[j]) /
+                    ((sim->world.config.max_cell_nutrient > 1e-4f) ? sim->world.config.max_cell_nutrient : 1.0f),
+                    0.0f, 1.0f
+                );
+                float detect_r = sense_r * (1.0f - 0.50f * other_camo) * (1.0f - 0.35f * n_cover);
+                bool can_hunt = (org->hunt_cooldown[i] <= 0.0f) &&
+                                (org->gut_food[i] < 12.0f * org->body_size[i]);
+                if (can_hunt && my_pref >= 0.50f && my_mass >= other_mass * 0.75f &&
                     org->species_id[j] != org->species_id[i] &&
                     d2 < best_prey_d2 && d2 <= detect_r * detect_r) {
                     best_prey_d2 = d2;
@@ -708,6 +753,64 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
             }
         }
 
+        /* 3b. Mutualistic Symbiosis (cleaners cure host pathogens, boost flora, share energy) */
+        float sym_gene = org->genomes[i].genes[EID_GENE_SYMBIOSIS];
+        float par_gene = org->genomes[i].genes[EID_GENE_PARASITISM];
+        if (sym_gene >= 0.55f) {
+            uint32_t peers[8];
+            uint32_t np = eid_spatial_grid_query_radius(
+                &sim->spatial_grid, &sim->world, org,
+                org->pos_x[i], org->pos_y[i], 16.0f, i, peers, 8U
+            );
+            for (uint32_t k = 0; k < np; ++k) {
+                uint32_t h = peers[k];
+                if (org->species_id[h] == org->species_id[i]) continue;
+                if (org->energy[h] > 20.0f) {
+                    if (org->infected[h]) {
+                        org->infection_timer[h] -= 3.5f * dt;
+                    }
+                    org->health[h] = clamp_f32(org->health[h] + 0.14f * dt, 0.0f, 1.0f);
+                    org->energy[h] -= 0.45f * dt;
+                    org->energy[i] += 1.85f * dt;
+                    eid_world_deposit_nutrient(&sim->world, org->pos_x[i], org->pos_y[i], 0.18f * dt);
+                    sim->stats.symbiosis_events += 1ULL;
+                    eid_food_web_record(
+                        &sim->food_web, org->species_id[i], org->species_id[h],
+                        EID_REL_SYMBIOSIS, org->pos_x[i], org->pos_y[i], org->pos_x[h], org->pos_y[h]
+                    );
+                    break;
+                }
+            }
+        }
+
+        /* 3c. Macro-Parasitism (non-lethal energy siphoning from larger hosts) */
+        if (par_gene >= 0.55f && food_pref < 0.50f) {
+            uint32_t peers[8];
+            uint32_t np = eid_spatial_grid_query_radius(
+                &sim->spatial_grid, &sim->world, org,
+                org->pos_x[i], org->pos_y[i], 12.0f, i, peers, 8U
+            );
+            for (uint32_t k = 0; k < np; ++k) {
+                uint32_t h = peers[k];
+                if (org->species_id[h] == org->species_id[i]) continue;
+                if (org->mass[h] > mass * 1.15f && org->energy[h] > 18.0f) {
+                    float host_armor = org->genomes[h].genes[EID_GENE_ARMOR];
+                    float drain = (1.60f - 0.80f * host_armor) * dt;
+                    if (drain > 0.0f) {
+                        org->energy[h] -= drain;
+                        org->energy[i] += drain * 1.35f;
+                        org->health[h] -= 0.015f * dt;
+                        sim->stats.parasitism_events += 1ULL;
+                        eid_food_web_record(
+                            &sim->food_web, org->species_id[i], org->species_id[h],
+                            EID_REL_PARASITISM, org->pos_x[i], org->pos_y[i], org->pos_x[h], org->pos_y[h]
+                        );
+                    }
+                    break;
+                }
+            }
+        }
+
         /* 4. Gut digestion -> assimilates biomass into usable ATP energy over time. */
         float energy_gain = 0.0f;
         if (org->gut_food[i] > 1e-5f) {
@@ -770,6 +873,10 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
         if (org->repro_cooldown[i] > 0.0f) {
             org->repro_cooldown[i] -= dt;
             if (org->repro_cooldown[i] < 0.0f) org->repro_cooldown[i] = 0.0f;
+        }
+        if (org->hunt_cooldown[i] > 0.0f) {
+            org->hunt_cooldown[i] -= dt;
+            if (org->hunt_cooldown[i] < 0.0f) org->hunt_cooldown[i] = 0.0f;
         }
     }
 }
@@ -1050,7 +1157,8 @@ void eid_simulation_step(eid_simulation_t* sim) {
 
     float dt = (float)sim->timestep.fixed_dt;
 
-    /* 0. Update planetary day/night & seasonal climate */
+    /* 0. Begin tick: decay food web edges & clear transient spatial arcs; update climate. */
+    eid_food_web_begin_tick(&sim->food_web);
     if (sim->config.seasons_enabled) {
         eid_world_update_climate(&sim->world, sim->timestep.elapsed_time);
     }

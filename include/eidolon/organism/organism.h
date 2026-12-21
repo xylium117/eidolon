@@ -49,6 +49,7 @@ typedef struct eid_organism_store {
     float* metabolic_rate;
     float* sensory_radius;
     float* repro_cooldown;
+    float* hunt_cooldown;
     float* lifetime_food;
     uint32_t* offspring_count;
     uint8_t* behaviour;

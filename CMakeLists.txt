@@ -30,6 +30,7 @@ add_library(eidolon_core STATIC
     src/behaviour/neural_network.c
     src/behaviour/utility_ai.c
     src/ecology/disturbances.c
+    src/ecology/food_web.c
     src/world/world.c
     src/organism/organism.c
     src/spatial/spatial_grid.c

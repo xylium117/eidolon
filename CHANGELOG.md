@@ -5,6 +5,19 @@ All notable changes to **Eidolon** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-21
+
+### Added — Self-Sustaining Multi-Species Food Web, Symbiosis & Parasitism
+- **26-Gene Genome & Co-Relationships** (`eidolon/genetics/genome.h`, `eidolon/ecology/food_web.h`):
+  - Added `EID_GENE_SYMBIOSIS` (mutualistic cleaner/pollinator: cures host pathogens, boosts local flora, shares energy) and `EID_GENE_PARASITISM` (non-lethal host energy-siphoning).
+  - Added pre-allocated `eid_food_web_t` tracking inter-species `PREDATION`, `SYMBIOSIS`, and `PARASITISM` edges + live spatial arcs.
+  - Seeded 6 ecological guilds: Agile Camouflaged Grazers, Armored Grazers, Carnivore Predators, Detritivore Scavengers, Mutualistic Symbionts, and Macro-Parasites.
+- **Self-Sustaining Ecological Equilibrium**:
+  - Added per-predator `hunt_cooldown` (4.5s handling/digestion refractory period), vegetation cover refuge, and low-density prey evasion protection—preventing total prey wipeout and sustaining multi-species coexistence across 3,000+ ticks while still allowing extinction under drastic catastrophe.
+- **GUI Food Web & Relationship Visualization** (`src/ui/gui_app.cpp`):
+  - Added toggleable **World-Space Relationship Arcs** (crimson predation, emerald symbiosis, violet parasitism).
+  - Added **Tab 5: Food Web & Relationships** interactive circular species interaction graph + `Symbiont` and `Parasite` spawn brushes.
+
 ## [1.2.0] - 2026-12-21
 
 ### Added — Visual Overhaul, Interactive Trees & Scientific Figures
@@ -33,6 +46,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Right Organism Inspector panel (lineage, age, energy bar, all 18 normalized genes histogram & table).
   - Bottom Evolution Analytics panel (live rolling plots for Population, Nutrients, Mean Generation, and Genetic Variance).
 - **Local vcpkg Dependencies Installed**: `glfw3`, `glad`, `imgui[core,glfw-binding,opengl3-binding]`, `sqlite3`.
+
+## [1.3.0] - 2026-12-21
+
+### Added — Self-Sustaining Multi-Species Food Web, Symbiosis & Parasitism
+- **26-Gene Genome & Co-Relationships** (`eidolon/genetics/genome.h`, `eidolon/ecology/food_web.h`):
+  - Added `EID_GENE_SYMBIOSIS` (mutualistic cleaner/pollinator: cures host pathogens, boosts local flora, shares energy) and `EID_GENE_PARASITISM` (non-lethal host energy-siphoning).
+  - Added pre-allocated `eid_food_web_t` tracking inter-species `PREDATION`, `SYMBIOSIS`, and `PARASITISM` edges + live spatial arcs.
+  - Seeded 6 ecological guilds: Agile Camouflaged Grazers, Armored Grazers, Carnivore Predators, Detritivore Scavengers, Mutualistic Symbionts, and Macro-Parasites.
+- **Self-Sustaining Ecological Equilibrium**:
+  - Added per-predator `hunt_cooldown` (4.5s handling/digestion refractory period), vegetation cover refuge, and low-density prey evasion protection—preventing total prey wipeout and sustaining multi-species coexistence across 3,000+ ticks while still allowing extinction under drastic catastrophe.
+- **GUI Food Web & Relationship Visualization** (`src/ui/gui_app.cpp`):
+  - Added toggleable **World-Space Relationship Arcs** (crimson predation, emerald symbiosis, violet parasitism).
+  - Added **Tab 5: Food Web & Relationships** interactive circular species interaction graph + `Symbiont` and `Parasite` spawn brushes.
 
 ## [1.2.0] - 2026-12-21
 

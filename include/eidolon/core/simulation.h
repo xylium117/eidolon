@@ -6,6 +6,7 @@
 
 #include "eidolon/analytics/analytics.h"
 #include "eidolon/analytics/lineage.h"
+#include "eidolon/ecology/food_web.h"
 #include "eidolon/core/rng.h"
 #include "eidolon/core/thread_pool.h"
 #include "eidolon/core/timestep.h"
@@ -59,11 +60,15 @@ typedef struct eid_sim_stats {
     uint32_t herbivore_count;
     uint32_t predator_count;
     uint32_t scavenger_count;
+    uint32_t symbiont_count;
+    uint32_t parasite_count;
     uint32_t infected_count;
     uint32_t active_species;
     uint32_t total_species;
     uint64_t total_births;
     uint64_t sexual_births;
+    uint64_t symbiosis_events;
+    uint64_t parasitism_events;
     uint64_t total_deaths;
     uint64_t deaths_starvation;
     uint64_t deaths_age;
@@ -100,6 +105,7 @@ typedef struct eid_simulation {
     eid_species_registry_t species;
     eid_analytics_report_t analytics;
     eid_lineage_log_t lineage;
+    eid_food_web_t food_web;
     eid_sim_stats_t stats;
 
     /* Zero-allocation per-tick scratch buffers */

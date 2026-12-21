@@ -225,14 +225,13 @@ int main(int argc, char** argv) {
         eid_simulation_step(&sim);
         if ((sim.stats.tick % report_every) == 0ULL || t + 1ULL == total_ticks) {
             printf(
-                "  tick=%6" PRIu64 " pop=%5u (H:%4u P:%3u S:%3u Inf:%3u) sp=%3u H=%.2f sex=%4" PRIu64 "/%5" PRIu64
-                " gen=%4.2f hash=%016" PRIx64 "\n",
+                "  tick=%6" PRIu64 " pop=%5u (H:%4u P:%3u S:%3u Sym:%3u Par:%3u) sp=%3u H=%.2f edges=%2u gen=%4.2f\n",
                 sim.stats.tick, sim.stats.population,
                 sim.stats.herbivore_count, sim.stats.predator_count,
-                sim.stats.scavenger_count, sim.stats.infected_count,
-                sim.stats.active_species, sim.stats.species_entropy,
-                sim.stats.sexual_births, sim.stats.total_births,
-                sim.stats.mean_generation, sim.stats.state_hash
+                sim.stats.scavenger_count, sim.stats.symbiont_count,
+                sim.stats.parasite_count, sim.stats.active_species,
+                sim.stats.species_entropy, sim.food_web.edge_count,
+                sim.stats.mean_generation
             );
             if (csv) write_csv_row(csv, &sim.stats);
             if (db) (void)eid_sqlite_store_record_snapshot(db, &sim);

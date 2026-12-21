@@ -78,23 +78,24 @@ int main(void) {
     TEST_ASSERT(starve.stats.total_world_nutrients > 0.0 || starve.stats.total_world_carrion > 0.0);
     eid_simulation_destroy(&starve);
 
-    /* 5. Ecological test: abundant nutrients allow reproduction, sexual births & generation advance */
-    eid_sim_config_t thrive_cfg = eid_sim_config_default();
-    thrive_cfg.initial_population = 30U;
-    thrive_cfg.initial_energy = 95.0f;
-    thrive_cfg.predation_enabled = false;
-    thrive_cfg.world.initial_density = 0.95f;
-    thrive_cfg.world.regeneration_rate = 0.25f;
-    thrive_cfg.world.max_cell_nutrient = 40.0f;
+    /* 5. Ecological test: long-horizon self-sustaining multi-species food web (1500 ticks) */
+    eid_sim_config_t sustain_cfg = eid_sim_config_default();
+    sustain_cfg.seed = 42ULL;
+    sustain_cfg.initial_population = 140U;
+    sustain_cfg.max_population = 4096U;
 
-    eid_simulation_t thrive;
-    TEST_ASSERT(eid_simulation_init(&thrive, &thrive_cfg) == EID_OK);
-    for (int t = 0; t < 250; ++t) {
-        eid_simulation_step(&thrive);
+    eid_simulation_t sustain;
+    TEST_ASSERT(eid_simulation_init(&sustain, &sustain_cfg) == EID_OK);
+    for (int t = 0; t < 1500; ++t) {
+        eid_simulation_step(&sustain);
     }
-    TEST_ASSERT(thrive.stats.total_births > 0ULL);
-    TEST_ASSERT(thrive.stats.mean_generation > 0.0f);
-    eid_simulation_destroy(&thrive);
+    TEST_ASSERT(sustain.stats.population >= 30U);
+    TEST_ASSERT(sustain.stats.active_species >= 3U);
+    TEST_ASSERT(sustain.stats.herbivore_count > 0U);
+    TEST_ASSERT(sustain.food_web.edge_count > 0U);
+    TEST_ASSERT(sustain.stats.total_births > 0ULL);
+    TEST_ASSERT(sustain.stats.mean_generation > 0.0f);
+    eid_simulation_destroy(&sustain);
 
     TEST_RETURN();
 }

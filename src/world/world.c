@@ -76,9 +76,9 @@ eid_world_config_t eid_world_config_default(void) {
     cfg.grid_height = 64U;
     cfg.boundary_mode = EID_BOUNDARY_TOROIDAL;
     cfg.diffusion_coeff = 2.0f;
-    cfg.regeneration_rate = 0.11f;
-    cfg.max_cell_nutrient = 22.0f;
-    cfg.initial_density = 0.50f;
+    cfg.regeneration_rate = 0.14f;
+    cfg.max_cell_nutrient = 25.0f;
+    cfg.initial_density = 0.55f;
     cfg.temperature_base = 20.0f;
     cfg.cluster_count = 14U;
     cfg.toxicity_diffusion = 1.2f;

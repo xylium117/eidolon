@@ -50,6 +50,7 @@ eid_status_t eid_organism_store_init(eid_organism_store_t* store, uint32_t capac
     EID_ALLOC_ARRAY(store, metabolic_rate, float, capacity);
     EID_ALLOC_ARRAY(store, sensory_radius, float, capacity);
     EID_ALLOC_ARRAY(store, repro_cooldown, float, capacity);
+    EID_ALLOC_ARRAY(store, hunt_cooldown, float, capacity);
     EID_ALLOC_ARRAY(store, lifetime_food, float, capacity);
     EID_ALLOC_ARRAY(store, offspring_count, uint32_t, capacity);
     EID_ALLOC_ARRAY(store, behaviour, uint8_t, capacity);
@@ -102,6 +103,7 @@ void eid_organism_store_destroy(eid_organism_store_t* store) {
     free(store->metabolic_rate);
     free(store->sensory_radius);
     free(store->repro_cooldown);
+    free(store->hunt_cooldown);
     free(store->lifetime_food);
     free(store->offspring_count);
     free(store->behaviour);
@@ -148,7 +150,7 @@ void eid_organism_refresh_physiology(eid_organism_store_t* store, uint32_t i) {
     store->mass[i] = mass;
     store->max_energy[i] = (125.0f + 125.0f * mass) * storage;
     /* Basal metabolism scales with Kleiber's 3/4 power law, plus armor/immune upkeep. */
-    store->metabolic_rate[i] = (0.42f * powf(mass, 0.75f) + 0.12f * armor) / eff;
+    store->metabolic_rate[i] = (0.34f * powf(mass, 0.75f) + 0.09f * armor) / eff;
     store->sensory_radius[i] = g->genes[EID_GENE_SENSORY_RADIUS] * (0.65f + 0.35f * stage);
 }
 
@@ -204,6 +206,7 @@ eid_handle_t eid_organism_spawn(eid_organism_store_t* store, const eid_spawn_par
     store->gut_food[i] = 0.0f;
     store->health[i] = 1.0f;
     store->repro_cooldown[i] = 0.0f;
+    store->hunt_cooldown[i] = 0.0f;
     store->energy[i] = params->initial_energy;
     if (store->energy[i] > store->max_energy[i]) {
         store->energy[i] = store->max_energy[i];
