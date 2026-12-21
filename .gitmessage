@@ -1,0 +1,34 @@
+# <type>(<scope>): <short imperative summary> (max 72 chars)
+# |<----  Using a Maximum Of 72 Characters  ---->|
+
+# Optional body: explain WHY and WHAT changed (wrap at 72 chars)
+#
+# Why:
+# -
+#
+# What changed:
+# -
+#
+# Verification:
+# -
+
+# Optional footer:
+# Closes #
+# BREAKING CHANGE:
+
+# ----------------------------------------------------------------------
+# Types:
+#   feat     - New simulation, rendering, genetics, or UI feature
+#   fix      - Bug fix, numerical stability, or balance correction
+#   perf     - Performance optimization (SIMD, SoA, spatial grid, GPU)
+#   refactor - Code restructuring without behaviour change
+#   docs     - Documentation, math models, or CHANGELOG updates
+#   test     - Adding or updating CTest unit/integration/ecological tests
+#   build    - CMake, vcpkg, compiler flags, or dependency changes
+#   ci       - GitHub Actions workflows or formatting/linting checks
+#   chore    - Maintenance, git config, or repo housekeeping
+#
+# Scopes:
+#   core, world, organism, genetics, behaviour, ecology, spatial,
+#   render, ui, db, checkpoint, experiment, tests, ci, docs, release, git
+# ----------------------------------------------------------------------
