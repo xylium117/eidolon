@@ -5,6 +5,20 @@ All notable changes to **Eidolon** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- **Interactive OpenGL + GLFW + GLAD Viewer** (`src/rendering/viewer.c`, target `eidolon_viewer`):
+  - Real-time `R32F` nutrient field heatmap with subtle grid overlay.
+  - Instanced organic SDF organisms driven by live simulation state.
+  - Pan/zoom camera, pause/step/reset, speed control, visualization mode switching, and click-to-inspect.
+- **Dear ImGui Research Laboratory Workstation** (`ui/imgui_app.cpp`, target `eidolon_gui`):
+  - Custom dark charcoal & bioluminescent teal/cyan theme.
+  - Left Simulation Controls panel (playback, speed, vis modes, mutation/recycling toggles, live environmental disturbances, checkpoint save, SQL export, telemetry).
+  - Right Organism Inspector panel (lineage, age, energy bar, all 18 normalized genes histogram & table).
+  - Bottom Evolution Analytics panel (live rolling plots for Population, Nutrients, Mean Generation, and Genetic Variance).
+- **Local vcpkg Dependencies Installed**: `glfw3`, `glad`, `imgui[core,glfw-binding,opengl3-binding]`, `sqlite3`.
+
 ## [1.0.0] - 2026-12-21
 
 ### Added
