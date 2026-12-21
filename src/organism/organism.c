@@ -79,6 +79,13 @@ eid_status_t eid_organism_store_init(eid_organism_store_t* store, uint32_t capac
     EID_ALLOC_ARRAY(store, sensed_grad_x, float, capacity);
     EID_ALLOC_ARRAY(store, sensed_grad_y, float, capacity);
 
+    EID_ALLOC_ARRAY(store, mem_food_x, float, capacity);
+    EID_ALLOC_ARRAY(store, mem_food_y, float, capacity);
+    EID_ALLOC_ARRAY(store, mem_food_val, float, capacity);
+    EID_ALLOC_ARRAY(store, mem_danger_x, float, capacity);
+    EID_ALLOC_ARRAY(store, mem_danger_y, float, capacity);
+    EID_ALLOC_ARRAY(store, mem_danger_val, float, capacity);
+
     EID_ALLOC_ARRAY(store, genomes, eid_genome_t, capacity);
     EID_ALLOC_ARRAY(store, diploids, eid_diploid_genome_t, capacity);
     EID_ALLOC_ARRAY(store, brains, eid_neural_net_t, capacity);
@@ -136,6 +143,13 @@ void eid_organism_store_destroy(eid_organism_store_t* store) {
     free(store->sensed_food);
     free(store->sensed_grad_x);
     free(store->sensed_grad_y);
+
+    free(store->mem_food_x);
+    free(store->mem_food_y);
+    free(store->mem_food_val);
+    free(store->mem_danger_x);
+    free(store->mem_danger_y);
+    free(store->mem_danger_val);
 
     free(store->genomes);
     free(store->diploids);
@@ -248,6 +262,13 @@ eid_handle_t eid_organism_spawn(eid_organism_store_t* store, const eid_spawn_par
     store->sensed_grad_x[i] = 0.0f;
     store->sensed_grad_y[i] = 0.0f;
 
+    store->mem_food_x[i] = 0.0f;
+    store->mem_food_y[i] = 0.0f;
+    store->mem_food_val[i] = 0.0f;
+    store->mem_danger_x[i] = 0.0f;
+    store->mem_danger_y[i] = 0.0f;
+    store->mem_danger_val[i] = 0.0f;
+
     return h;
 }
 
@@ -280,6 +301,8 @@ uint64_t eid_organism_store_hash(const eid_organism_store_t* store, uint64_t has
         hash = eid_hash_u32(hash, store->offspring_count[i]);
         hash = eid_hash_f32(hash, store->acclimated_temp[i]);
         hash = eid_hash_f32(hash, store->induced_armor[i]);
+        hash = eid_hash_f32(hash, store->mem_food_val[i]);
+        hash = eid_hash_f32(hash, store->mem_danger_val[i]);
         for (int g = 0; g < EID_GENE_COUNT; ++g) {
             hash = eid_hash_f32(hash, store->genomes[i].genes[g]);
         }

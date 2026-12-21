@@ -578,7 +578,7 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
 
                 /* Herding / Schooling cohesion for social grazers */
                 if (my_pref < 0.45f && org->species_id[j] == org->species_id[i] &&
-                    org->genomes[i].genes[EID_GENE_SOCIAL_ATTRACTION] > 0.35f) {
+                    org->genomes[i].genes[EID_GENE_SOCIAL_ATTRACTION] >= 0.35f) {
                     herd_vec.x += delta.x / dist;
                     herd_vec.y += delta.y / dist;
                     herd_count += 1U;
@@ -718,6 +718,15 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
                             dir_y = dir_y * 0.78f + (herd_vec.y / hm) * 0.22f;
                         }
                         target_speed = max_speed * 0.85f;
+                    } else if (org->mem_food_val[i] > 0.25f) {
+                        eid_vec2_t md = eid_world_delta(
+                            &sim->world, eid_vec2_make(px, py),
+                            eid_vec2_make(org->mem_food_x[i], org->mem_food_y[i])
+                        );
+                        float mm = sqrtf(md.x * md.x + md.y * md.y + 1e-6f);
+                        dir_x = md.x / mm;
+                        dir_y = md.y / mm;
+                        target_speed = max_speed * 0.75f;
                     }
                     break;
                 case EID_EXT_FOLLOW_SIGNAL:
@@ -733,6 +742,21 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
                 case EID_EXT_WANDER:
                 case EID_EXT_REPRODUCE:
                 default: {
+                    if (org->mem_danger_val[i] > 0.30f) {
+                        eid_vec2_t dd = eid_world_delta(
+                            &sim->world, eid_vec2_make(px, py),
+                            eid_vec2_make(org->mem_danger_x[i], org->mem_danger_y[i])
+                        );
+                        float d2 = dd.x * dd.x + dd.y * dd.y;
+                        float avoid_r = sense_r * 1.4f;
+                        if (d2 < avoid_r * avoid_r && d2 > 1e-4f) {
+                            float dm = sqrtf(d2);
+                            dir_x = -dd.x / dm;
+                            dir_y = -dd.y / dm;
+                            target_speed = max_speed * 0.80f;
+                            break;
+                        }
+                    }
                     float ang = org->orientation[i] + deterministic_wander_jitter(ctx->tick, org->id[i]);
                     dir_x = cosf(ang);
                     dir_y = sinf(ang);
@@ -942,6 +966,46 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
             float digested = (org->gut_food[i] < max_digest) ? org->gut_food[i] : max_digest;
             org->gut_food[i] -= digested;
             energy_gain = digested * m->nutrient_energy_gain;
+        }
+
+        /* 4b. Spatial memory decay, experience recording & deterministic cultural social learning */
+        float mem_decay = expf(-0.015f * dt);
+        org->mem_food_val[i] *= mem_decay;
+        org->mem_danger_val[i] *= mem_decay;
+        if (energy_gain > 1.2f * dt && org->sensed_food[i] > 1.0f) {
+            float f_str = clamp_f32(org->sensed_food[i] / 12.0f, 0.25f, 1.0f);
+            if (f_str >= org->mem_food_val[i]) {
+                org->mem_food_x[i] = org->pos_x[i];
+                org->mem_food_y[i] = org->pos_y[i];
+                org->mem_food_val[i] = f_str;
+            }
+        }
+        if (org->behaviour[i] == (uint8_t)EID_EXT_FLEE) {
+            org->mem_danger_x[i] = org->pos_x[i];
+            org->mem_danger_y[i] = org->pos_y[i];
+            org->mem_danger_val[i] = 0.90f;
+        }
+        if (org->genomes[i].genes[EID_GENE_SOCIAL_ATTRACTION] >= 0.35f &&
+            org->life_stage[i] != (uint8_t)EID_STAGE_EMBRYO) {
+            uint32_t peers[8];
+            uint32_t np = eid_spatial_grid_query_radius(
+                &sim->spatial_grid, &sim->world, org,
+                org->pos_x[i], org->pos_y[i], 20.0f, i, peers, 8U
+            );
+            for (uint32_t k = 0; k < np; ++k) {
+                uint32_t j = peers[k];
+                if (org->species_id[j] != org->species_id[i]) continue;
+                if (org->mem_food_val[j] > org->mem_food_val[i] * 1.15f) {
+                    org->mem_food_x[i] = org->mem_food_x[j];
+                    org->mem_food_y[i] = org->mem_food_y[j];
+                    org->mem_food_val[i] = org->mem_food_val[j] * 0.90f;
+                }
+                if (org->mem_danger_val[j] > org->mem_danger_val[i] * 1.15f) {
+                    org->mem_danger_x[i] = org->mem_danger_x[j];
+                    org->mem_danger_y[i] = org->mem_danger_y[j];
+                    org->mem_danger_val[i] = org->mem_danger_val[j] * 0.90f;
+                }
+            }
         }
 
         /* 5. Chemical & Alarm pheromone signalling */
@@ -1269,6 +1333,15 @@ static uint32_t phase_reproduction(eid_simulation_t* sim) {
 
         eid_handle_t ch = eid_organism_spawn(org, &sp);
         if (ch.index != EIDOLON_INVALID_INDEX) {
+            float pcare = org->genomes[pi].genes[EID_GENE_PARENTAL_CARE];
+            if (pcare >= 0.35f) {
+                org->mem_food_x[ch.index] = org->mem_food_x[pi];
+                org->mem_food_y[ch.index] = org->mem_food_y[pi];
+                org->mem_food_val[ch.index] = org->mem_food_val[pi] * pcare;
+                org->mem_danger_x[ch.index] = org->mem_danger_x[pi];
+                org->mem_danger_y[ch.index] = org->mem_danger_y[pi];
+                org->mem_danger_val[ch.index] = org->mem_danger_val[pi] * pcare;
+            }
             eid_lineage_record_birth(
                 &sim->lineage, org->id[ch.index], sp.parent_id, sp.parent_b_id,
                 child_species, child_gen, sim->timestep.tick, &child_pheno, &org->genomes[pi]

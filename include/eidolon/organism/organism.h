@@ -80,6 +80,14 @@ typedef struct eid_organism_store {
     float* sensed_grad_x;
     float* sensed_grad_y;
 
+    /* Spatial memory & cultural social learning */
+    float* mem_food_x;
+    float* mem_food_y;
+    float* mem_food_val;
+    float* mem_danger_x;
+    float* mem_danger_y;
+    float* mem_danger_val;
+
     /* Genetics & evolved recurrent brains */
     eid_genome_t* genomes;             /* Expressed phenotype */
     eid_diploid_genome_t* diploids;    /* Homologous allele pairs */

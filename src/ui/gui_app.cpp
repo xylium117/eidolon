@@ -1660,6 +1660,9 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 const char* sstr = (ss == 2U) ? "Torpor" : ((ss == 1U) ? "Sleeping" : "Awake");
                 const char* nstr = (ap < 0.35f) ? "Nocturnal" : ((ap > 0.65f) ? "Diurnal" : "Crepuscular");
                 ImGui::Text("State: %s | Niche: %s", sstr, nstr);
+                ImGui::Text("Memory: Food (%.0f,%.0f %.2f) | Danger (%.0f,%.0f %.2f)",
+                            sim.organisms.mem_food_x[idx], sim.organisms.mem_food_y[idx], sim.organisms.mem_food_val[idx],
+                            sim.organisms.mem_danger_x[idx], sim.organisms.mem_danger_y[idx], sim.organisms.mem_danger_val[idx]);
                 float e_frac = sim.organisms.energy[idx] / std::max(sim.organisms.max_energy[idx], 1.0f);
                 ImGui::ProgressBar(e_frac, ImVec2(-1, 0), "Energy");
                 ImGui::ProgressBar(sim.organisms.health[idx], ImVec2(-1, 0), "Health");

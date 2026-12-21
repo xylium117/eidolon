@@ -33,7 +33,7 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
 
     eid_checkpoint_header_t hdr;
     hdr.magic = EIDOLON_CHECKPOINT_MAGIC;
-    hdr.version = 9U;
+    hdr.version = 10U;
     hdr.gene_count = EID_GENE_COUNT;
     hdr.cell_count = sim->world.cell_count;
     hdr.high_water = sim->organisms.high_water;
@@ -116,6 +116,12 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
     ok = ok && write_all(f, o->sensed_food, sizeof(float), hw);
     ok = ok && write_all(f, o->sensed_grad_x, sizeof(float), hw);
     ok = ok && write_all(f, o->sensed_grad_y, sizeof(float), hw);
+    ok = ok && write_all(f, o->mem_food_x, sizeof(float), hw);
+    ok = ok && write_all(f, o->mem_food_y, sizeof(float), hw);
+    ok = ok && write_all(f, o->mem_food_val, sizeof(float), hw);
+    ok = ok && write_all(f, o->mem_danger_x, sizeof(float), hw);
+    ok = ok && write_all(f, o->mem_danger_y, sizeof(float), hw);
+    ok = ok && write_all(f, o->mem_danger_val, sizeof(float), hw);
     ok = ok && write_all(f, o->genomes, sizeof(eid_genome_t), hw);
     ok = ok && write_all(f, o->diploids, sizeof(eid_diploid_genome_t), hw);
     ok = ok && write_all(f, o->brains, sizeof(eid_neural_net_t), hw);
@@ -133,7 +139,7 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     eid_checkpoint_header_t hdr;
     if (!read_all(f, &hdr, sizeof(hdr), 1) ||
         hdr.magic != EIDOLON_CHECKPOINT_MAGIC ||
-        hdr.version != 9U ||
+        hdr.version != 10U ||
         hdr.gene_count != EID_GENE_COUNT) {
         fclose(f);
         return EID_ERR_INVALID_ARG;
@@ -239,6 +245,12 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     ok = ok && read_all(f, o->sensed_food, sizeof(float), hw);
     ok = ok && read_all(f, o->sensed_grad_x, sizeof(float), hw);
     ok = ok && read_all(f, o->sensed_grad_y, sizeof(float), hw);
+    ok = ok && read_all(f, o->mem_food_x, sizeof(float), hw);
+    ok = ok && read_all(f, o->mem_food_y, sizeof(float), hw);
+    ok = ok && read_all(f, o->mem_food_val, sizeof(float), hw);
+    ok = ok && read_all(f, o->mem_danger_x, sizeof(float), hw);
+    ok = ok && read_all(f, o->mem_danger_y, sizeof(float), hw);
+    ok = ok && read_all(f, o->mem_danger_val, sizeof(float), hw);
     ok = ok && read_all(f, o->genomes, sizeof(eid_genome_t), hw);
     ok = ok && read_all(f, o->diploids, sizeof(eid_diploid_genome_t), hw);
     ok = ok && read_all(f, o->brains, sizeof(eid_neural_net_t), hw);
