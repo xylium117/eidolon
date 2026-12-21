@@ -63,7 +63,7 @@ bool eid_ecology_resolve_predation(
     if (o->hunt_cooldown[pred_i] > 0.0f) {
         return false;
     }
-    float gut_cap = 12.0f * o->body_size[pred_i];
+    float gut_cap = 18.0f * o->body_size[pred_i];
     if (o->gut_food[pred_i] >= gut_cap) {
         return false;
     }
@@ -74,7 +74,7 @@ bool eid_ecology_resolve_predation(
         return false;
     }
 
-    float attack_cost = (2.8f + 1.6f * pred_mass) * dt;
+    float attack_cost = (2.2f + 1.2f * pred_mass) * dt;
     o->energy[pred_i] -= attack_cost;
 
     float aggr = o->genomes[pred_i].genes[EID_GENE_AGGRESSION];
@@ -83,20 +83,28 @@ bool eid_ecology_resolve_predation(
     float armor = o->genomes[prey_i].genes[EID_GENE_ARMOR];
     float prey_venom = o->genomes[prey_i].genes[EID_GENE_VENOM];
     float size_ratio = pred_mass / (pred_mass + prey_mass);
-    float refuge_factor = (sim->stats.herbivore_count < 45U) ? 0.25f : 1.0f;
+
+    /* Holling Type III sigmoid functional response during live simulation ticks */
+    float holling3 = 1.0f;
+    if (sim->timestep.tick > 0ULL) {
+        float h_cnt = (float)sim->stats.herbivore_count;
+        float ref_k = 280.0f;
+        holling3 = (h_cnt * h_cnt) / (h_cnt * h_cnt + ref_k * ref_k + 1.0f);
+    }
+
     float capture_prob = clamp01(
-        size_ratio * (0.40f + 0.45f * aggr) * (1.0f + 0.30f * pred_venom) *
-        (1.0f - 0.35f * fear) * (1.0f - 0.50f * armor) * (1.0f - 0.35f * prey_venom) * refuge_factor
+        size_ratio * (0.50f + 0.45f * aggr) * (1.0f + 0.30f * pred_venom) *
+        (1.0f - 0.30f * fear) * (1.0f - 0.45f * armor) * (1.0f - 0.30f * prey_venom) * holling3
     );
 
     if (eid_rng_float01(&sim->rng.events) > capture_prob) {
         return false;
     }
 
-    /* Captured biomass enters the predator's gut + leaves carrion; predator enters 6s handling cooldown. */
-    float meat_units = (1.05f * prey_mass + o->energy[prey_i] * 0.03f) * (0.65f + 0.35f * food_pref);
+    /* Captured biomass enters predator gut + leaves carrion; 3.2s handling cooldown */
+    float meat_units = (1.55f * prey_mass + o->energy[prey_i] * 0.04f) * (0.70f + 0.30f * food_pref);
     o->gut_food[pred_i] += meat_units;
-    o->hunt_cooldown[pred_i] = 6.0f;
+    o->hunt_cooldown[pred_i] = 3.2f;
     if (sim->config.recycling_enabled) {
         eid_world_deposit_carrion(&sim->world, o->pos_x[prey_i], o->pos_y[prey_i], meat_units * 0.40f);
     }

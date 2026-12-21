@@ -841,7 +841,9 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     char status_msg[128] = "Ready";
 
     constexpr size_t kHistMax = 240;
+    constexpr size_t kPhaseMax = 1200;
     std::vector<float> hist_herb, hist_pred, hist_scav, hist_inf, hist_entropy;
+    std::vector<float> hist_phase_h, hist_phase_p;
     std::vector<std::array<float, 8>> hist_muller;
     std::vector<uint32_t> muller_species(8, 0U);
 
@@ -936,6 +938,15 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             hist_scav.push_back((float)sim.stats.scavenger_count);
             hist_inf.push_back((float)sim.stats.infected_count);
             hist_entropy.push_back(sim.stats.species_entropy);
+
+            if ((sim.stats.tick % 2ULL) == 0ULL) {
+                if (hist_phase_h.size() >= kPhaseMax) {
+                    hist_phase_h.erase(hist_phase_h.begin());
+                    hist_phase_p.erase(hist_phase_p.begin());
+                }
+                hist_phase_h.push_back((float)sim.stats.herbivore_count);
+                hist_phase_p.push_back((float)sim.stats.predator_count);
+            }
 
             std::array<float, 8> mslice{};
             uint32_t m_n = std::min<uint32_t>(sim.species.count, 8U);
@@ -1085,6 +1096,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             eid_simulation_reset(&sim);
             hist_herb.clear(); hist_pred.clear(); hist_scav.clear();
             hist_inf.clear(); hist_entropy.clear(); hist_muller.clear();
+            hist_phase_h.clear(); hist_phase_p.clear();
             selected = eid_handle_invalid();
             selected_org_id = 0ULL;
             highlight_species_id = 0U;
@@ -1335,25 +1347,70 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                 dl->AddRectFilled(p0, ImVec2(p0.x + sz.x, p0.y + sz.y), IM_COL32(10, 14, 22, 220), 3.0f);
                 ImGui::InvisibleButton("phase_plot", sz);
 
-                if (hist_herb.size() >= 2) {
-                    float max_h = 20.0f, max_p = 20.0f;
-                    for (size_t i = 0; i < hist_herb.size(); ++i) {
-                        max_h = std::max(max_h, hist_herb[i]);
-                        max_p = std::max(max_p, hist_pred[i]);
+                if (hist_phase_h.size() >= 2) {
+                    float max_h = 40.0f, max_p = 40.0f;
+                    double sum_h = 0.0, sum_p = 0.0;
+                    for (size_t i = 0; i < hist_phase_h.size(); ++i) {
+                        max_h = std::max(max_h, hist_phase_h[i]);
+                        max_p = std::max(max_p, hist_phase_p[i]);
+                        sum_h += (double)hist_phase_h[i];
+                        sum_p += (double)hist_phase_p[i];
                     }
-                    for (size_t i = 1; i < hist_herb.size(); ++i) {
-                        float x0 = p0.x + 12.0f + (hist_herb[i - 1] / max_h) * (sz.x - 24.0f);
-                        float y0 = p0.y + sz.y - 10.0f - (hist_pred[i - 1] / max_p) * (sz.y - 20.0f);
-                        float x1 = p0.x + 12.0f + (hist_herb[i] / max_h) * (sz.x - 24.0f);
-                        float y1 = p0.y + sz.y - 10.0f - (hist_pred[i] / max_p) * (sz.y - 20.0f);
-                        float a = 0.25f + 0.75f * ((float)i / (float)hist_herb.size());
-                        dl->AddLine(ImVec2(x0, y0), ImVec2(x1, y1), IM_COL32(80, 235, 210, (int)(a * 255)), 2.0f);
+                    max_h *= 1.08f;
+                    max_p *= 1.08f;
+                    float eq_h = (float)(sum_h / (double)hist_phase_h.size());
+                    float eq_p = (float)(sum_p / (double)hist_phase_p.size());
+
+                    float pad_x = 18.0f, pad_y = 14.0f;
+                    float pw = std::max(sz.x - pad_x * 2.0f, 20.0f);
+                    float ph = std::max(sz.y - pad_y * 2.0f, 20.0f);
+
+                    auto to_px = [&](float h, float p) -> ImVec2 {
+                        return ImVec2(
+                            p0.x + pad_x + (h / max_h) * pw,
+                            p0.y + sz.y - pad_y - (p / max_p) * ph
+                        );
+                    };
+
+                    /* Equilibrium crosshair */
+                    ImVec2 eq_pt = to_px(eq_h, eq_p);
+                    dl->AddLine(ImVec2(eq_pt.x, p0.y + pad_y), ImVec2(eq_pt.x, p0.y + sz.y - pad_y), IM_COL32(90, 120, 150, 90), 1.0f);
+                    dl->AddLine(ImVec2(p0.x + pad_x, eq_pt.y), ImVec2(p0.x + sz.x - pad_x, eq_pt.y), IM_COL32(90, 120, 150, 90), 1.0f);
+                    dl->AddCircle(eq_pt, 4.0f, IM_COL32(160, 200, 230, 150), 12, 1.2f);
+
+                    for (size_t i = 1; i < hist_phase_h.size(); ++i) {
+                        ImVec2 a = to_px(hist_phase_h[i - 1], hist_phase_p[i - 1]);
+                        ImVec2 b = to_px(hist_phase_h[i], hist_phase_p[i]);
+                        float t = (float)i / (float)hist_phase_h.size();
+                        int r = (int)(45 + 210 * t);
+                        int g = (int)(110 + 135 * (1.0f - std::fabs(t - 0.5f) * 2.0f));
+                        int bl = (int)(225 - 95 * t);
+                        int al = (int)(75 + 180 * t);
+                        dl->AddLine(a, b, IM_COL32(r, g, bl, al), 1.8f);
+
+                        if ((i % 40U) == 0U) {
+                            float dx = b.x - a.x, dy = b.y - a.y;
+                            float len = std::sqrt(dx * dx + dy * dy);
+                            if (len > 1.5f) {
+                                dx /= len; dy /= len;
+                                ImVec2 p_l(b.x - dx * 6.0f - dy * 3.5f, b.y - dy * 6.0f + dx * 3.5f);
+                                ImVec2 p_r(b.x - dx * 6.0f + dy * 3.5f, b.y - dy * 6.0f - dx * 3.5f);
+                                dl->AddTriangleFilled(b, p_l, p_r, IM_COL32(r, g, bl, al));
+                            }
+                        }
                     }
-                    float hx = p0.x + 12.0f + (hist_herb.back() / max_h) * (sz.x - 24.0f);
-                    float hy = p0.y + sz.y - 10.0f - (hist_pred.back() / max_p) * (sz.y - 20.0f);
-                    dl->AddCircleFilled(ImVec2(hx, hy), 5.0f, IM_COL32(255, 100, 130, 255));
+
+                    ImVec2 head = to_px(hist_phase_h.back(), hist_phase_p.back());
+                    dl->AddCircleFilled(head, 5.5f, IM_COL32(255, 95, 130, 255));
+                    dl->AddCircle(head, 8.0f, IM_COL32(255, 220, 230, 200), 16, 1.4f);
+
+                    char pbuf[128];
+                    std::snprintf(pbuf, sizeof(pbuf), "X: Herbivores (%.0f) | Y: Predators (%.0f) | Eq: (H*=%.0f, P*=%.0f) | %zu pts",
+                                  hist_phase_h.back(), hist_phase_p.back(), eq_h, eq_p, hist_phase_h.size());
+                    dl->AddText(ImVec2(p0.x + 8, p0.y + 4), IM_COL32(195, 215, 235, 230), pbuf);
+                } else {
+                    dl->AddText(ImVec2(p0.x + 8, p0.y + 4), IM_COL32(180, 200, 220, 220), "X: Herbivores | Y: Predators (collecting orbit...)");
                 }
-                dl->AddText(ImVec2(p0.x + 8, p0.y + 4), IM_COL32(180, 200, 220, 220), "X: Herbivores | Y: Predators");
                 ImGui::EndTabItem();
             }
 

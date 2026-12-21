@@ -106,7 +106,7 @@ eid_handle_t eid_simulation_spawn_guild(
         g.genes[EID_GENE_AGGRESSION] = eid_rng_range_f32(&sim->rng.init, 0.70f, 0.95f);
         g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 1.35f, 1.90f);
         g.genes[EID_GENE_MAX_SPEED] = eid_rng_range_f32(&sim->rng.init, 40.0f, 62.0f);
-        g.genes[EID_GENE_REPRO_THRESHOLD] = eid_rng_range_f32(&sim->rng.init, 145.0f, 190.0f);
+        g.genes[EID_GENE_REPRO_THRESHOLD] = eid_rng_range_f32(&sim->rng.init, 120.0f, 155.0f);
         g.genes[EID_GENE_DETRITIVORY] = eid_rng_range_f32(&sim->rng.init, 0.05f, 0.20f);
         g.genes[EID_GENE_ARMOR] = eid_rng_range_f32(&sim->rng.init, 0.10f, 0.30f);
         g.genes[EID_GENE_SYMBIOSIS] = 0.05f;
@@ -598,8 +598,8 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
                 );
                 float detect_r = sense_r * (1.0f - 0.50f * other_camo) * (1.0f - 0.35f * n_cover);
                 bool can_hunt = predation_on && (org->hunt_cooldown[i] <= 0.0f) &&
-                                (org->gut_food[i] < 12.0f * org->body_size[i]);
-                if (can_hunt && dot_fwd > 0.15f && my_pref >= 0.50f && my_mass >= other_mass * 0.75f &&
+                                (org->gut_food[i] < 18.0f * org->body_size[i]);
+                if (can_hunt && dot_fwd > -0.25f && my_pref >= 0.50f && my_mass >= other_mass * 0.75f &&
                     org->species_id[j] != org->species_id[i] &&
                     d2 < best_prey_d2 && d2 <= detect_r * detect_r) {
                     best_prey_d2 = d2;
@@ -937,10 +937,13 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
             org->health[i] = clamp_f32(org->health[i] + 0.05f * dt, 0.0f, 1.0f);
         }
 
-        /* 7. Metabolic budget (Lindeman trophic tax on carnivores + venom upkeep) + 4-Stage Lifecycle */
-        float trophic_tax = (food_pref >= 0.55f) ? 1.35f : 1.0f;
+        /* 7. Metabolic budget (Lindeman trophic tax + Beddington-DeAngelis predator interference) + 4-Stage Lifecycle */
+        float trophic_tax = (food_pref >= 0.55f) ? 1.25f : 1.0f;
+        float interference = (food_pref >= 0.55f && sim->stats.predator_count > 90U)
+                                 ? (0.0080f * (float)(sim->stats.predator_count - 90U))
+                                 : 0.0f;
         float venom_cost = 0.08f * org->genomes[i].genes[EID_GENE_VENOM];
-        float basal_cost = (org->metabolic_rate[i] * trophic_tax + venom_cost) * dt;
+        float basal_cost = (org->metabolic_rate[i] * trophic_tax + venom_cost + interference) * dt;
         float move_cost = m->movement_coeff * powf(mass, m->mass_exponent) *
                           powf(speed, m->speed_exponent) * dt;
         float sense_cost = m->sensory_coeff * org->sensory_radius[i] * dt;

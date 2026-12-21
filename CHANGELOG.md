@@ -5,6 +5,15 @@ All notable changes to **Eidolon** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-21
+
+### Changed — Closed-Cycle Lotka-Volterra Limit-Cycle Dynamics & Phase Portrait
+- **Holling Type III Predation & Predator Interference** (`src/ecology/disturbances.c`, `src/core/simulation.c`):
+  - Replaced hard low-density refuge cutoff with smooth Holling Type III sigmoid functional response (`ref_k = 280`), 3.2s handling cooldown, widened predator vision cone, and Beddington-DeAngelis territorial interference (`predator_count > 90`).
+  - Produces genuine counterclockwise Lotka-Volterra limit-cycle oscillations across 3,000+ ticks with all 6 guilds (`Herbivores`, `Predators`, `Scavengers`, `Symbionts`, `Parasites`, `Aquatic`) coexisting.
+- **Closed-Cycle Lotka-Volterra Phase Portrait** (`src/ui/gui_app.cpp`):
+  - Upgraded Tab 3 to a 1,200-sample multi-orbit phase-space canvas with `(H*, P*)` equilibrium crosshair, colour-graded trajectory, and directional arrowheads.
+
 ## [2.0.0] - 2026-12-21
 
 ### Added — Planetary Biosphere, 4-Stage Lifecycle, Persistent Family Tree & Eltonian Balance
@@ -60,6 +69,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Right Organism Inspector panel (lineage, age, energy bar, all 18 normalized genes histogram & table).
   - Bottom Evolution Analytics panel (live rolling plots for Population, Nutrients, Mean Generation, and Genetic Variance).
 - **Local vcpkg Dependencies Installed**: `glfw3`, `glad`, `imgui[core,glfw-binding,opengl3-binding]`, `sqlite3`.
+
+## [2.0.1] - 2026-12-21
+
+### Changed — Closed-Cycle Lotka-Volterra Limit-Cycle Dynamics & Phase Portrait
+- **Holling Type III Predation & Predator Interference** (`src/ecology/disturbances.c`, `src/core/simulation.c`):
+  - Replaced hard low-density refuge cutoff with smooth Holling Type III sigmoid functional response (`ref_k = 280`), 3.2s handling cooldown, widened predator vision cone, and Beddington-DeAngelis territorial interference (`predator_count > 90`).
+  - Produces genuine counterclockwise Lotka-Volterra limit-cycle oscillations across 3,000+ ticks with all 6 guilds (`Herbivores`, `Predators`, `Scavengers`, `Symbionts`, `Parasites`, `Aquatic`) coexisting.
+- **Closed-Cycle Lotka-Volterra Phase Portrait** (`src/ui/gui_app.cpp`):
+  - Upgraded Tab 3 to a 1,200-sample multi-orbit phase-space canvas with `(H*, P*)` equilibrium crosshair, colour-graded trajectory, and directional arrowheads.
 
 ## [2.0.0] - 2026-12-21
 
