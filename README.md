@@ -111,21 +111,21 @@ where `H` tracks Shannon species diversity across active clades.
 
 ```mermaid
 flowchart TD
-    CFG[Experiment JSON / CLI] --> SIM[Simulation Controller\nFixed Timestep + PCG32]
+    CFG["Experiment JSON / CLI"] --> SIM["Simulation Controller\nFixed Timestep + PCG32"]
 
     subgraph CORE["Core C17 Engine (eidolon_core)"]
-        WLD[World Fields\nFlora · Currents · Storms · Epochs]
-        ORG[SoA Organism Store\nGenerational Handles · Memory]
-        GEN[Diploid Genetics\n33 Genes · NEAT · Speciation]
-        ECO[Ecology & Spatial Grid\nHolling III · Symbiosis · Pathogens]
-        ANA[Analytics & Lineage\nShannon H · O(children) Graph]
+        WLD["World Fields\nFlora · Currents · Storms · Epochs"]
+        ORG["SoA Organism Store\nGenerational Handles · Memory"]
+        GEN["Diploid Genetics\n33 Genes · NEAT · Speciation"]
+        ECO["Ecology & Spatial Grid\nHolling III · Symbiosis · Pathogens"]
+        ANA["Analytics & Lineage\nShannon H · O(children) Graph"]
     end
 
     SIM --> CORE
-    CORE --> SNAP[Render Snapshot\nTriple-Buffered Persistent VBO]
-    CORE --> DB[SQLite3 / PostgreSQL\n& EID11 Checkpoints]
-    SNAP --> GL[OpenGL 4.5 + GLSL\nMulti-Segment SDF · Bloom]
-    GL --> UI[Dear ImGui Workstation\nInspector · Cladogram · Phase Plot]
+    CORE --> SNAP["Render Snapshot\nTriple-Buffered Persistent VBO"]
+    CORE --> DB["SQLite3 / PostgreSQL\n& EID11 Checkpoints"]
+    SNAP --> GL["OpenGL 4.5 + GLSL\nMulti-Segment SDF · Bloom"]
+    GL --> UI["Dear ImGui Workstation\nInspector · Cladogram · Phase Plot"]
 ```
 
 ---
