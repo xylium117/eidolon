@@ -600,6 +600,9 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
                     0.0f, 1.0f
                 );
                 float detect_r = sense_r * (1.0f - 0.50f * other_camo) * (1.0f - 0.35f * n_cover);
+                if (org->genomes[j].genes[EID_GENE_PARASITISM] >= 0.55f) {
+                    detect_r *= 0.65f;
+                }
                 bool can_hunt = predation_on && (org->hunt_cooldown[i] <= 0.0f) &&
                                 (org->gut_food[i] < 18.0f * org->body_size[i]);
                 if (can_hunt && dot_fwd >= fov_cos && my_pref >= 0.50f && my_mass >= other_mass * 0.75f &&
@@ -847,14 +850,16 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
             for (uint32_t k = 0; k < np; ++k) {
                 uint32_t h = peers[k];
                 if (org->species_id[h] == org->species_id[i]) continue;
+                if (org->genomes[h].genes[EID_GENE_SYMBIOSIS] >= 0.50f) continue;
                 if (org->energy[h] > 20.0f) {
                     if (org->infected[h]) {
                         org->infection_timer[h] -= 3.5f * dt;
                     }
                     org->health[h] = clamp_f32(org->health[h] + 0.14f * dt, 0.0f, 1.0f);
-                    org->energy[h] -= 0.45f * dt;
-                    org->energy[i] += 1.85f * dt;
-                    eid_world_deposit_nutrient(&sim->world, org->pos_x[i], org->pos_y[i], 0.18f * dt);
+                    float pay = 0.55f * dt;
+                    org->energy[h] -= pay;
+                    org->energy[i] += pay * 0.92f + (org->infected[h] ? 0.35f * dt : 0.0f);
+                    eid_world_deposit_nutrient(&sim->world, org->pos_x[i], org->pos_y[i], 0.06f * dt);
                     sim->stats.symbiosis_events += 1ULL;
                     eid_food_web_record(
                         &sim->food_web, org->species_id[i], org->species_id[h],
@@ -875,12 +880,12 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
             for (uint32_t k = 0; k < np; ++k) {
                 uint32_t h = peers[k];
                 if (org->species_id[h] == org->species_id[i]) continue;
-                if (org->mass[h] > mass * 1.15f && org->energy[h] > 18.0f) {
+                if (org->mass[h] > mass * 0.90f && org->energy[h] > 18.0f) {
                     float host_armor = org->genomes[h].genes[EID_GENE_ARMOR];
                     float drain = (1.60f - 0.80f * host_armor) * dt;
                     if (drain > 0.0f) {
                         org->energy[h] -= drain;
-                        org->energy[i] += drain * 1.35f;
+                        org->energy[i] += drain * 0.85f;
                         org->health[h] -= 0.015f * dt;
                         sim->stats.parasitism_events += 1ULL;
                         eid_food_web_record(

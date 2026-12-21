@@ -87,8 +87,11 @@ bool eid_ecology_resolve_predation(
     /* Holling Type III sigmoid functional response during live simulation ticks */
     float holling3 = 1.0f;
     if (sim->timestep.tick > 0ULL) {
-        float h_cnt = (float)sim->stats.herbivore_count;
-        float ref_k = 280.0f;
+        uint32_t prey_u = (sim->stats.population > sim->stats.predator_count)
+                              ? (sim->stats.population - sim->stats.predator_count)
+                              : 0U;
+        float h_cnt = (float)prey_u;
+        float ref_k = 240.0f;
         holling3 = (h_cnt * h_cnt) / (h_cnt * h_cnt + ref_k * ref_k + 1.0f);
     }
 
