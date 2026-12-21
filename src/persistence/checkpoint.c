@@ -33,7 +33,7 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
 
     eid_checkpoint_header_t hdr;
     hdr.magic = EIDOLON_CHECKPOINT_MAGIC;
-    hdr.version = 5U;
+    hdr.version = 6U;
     hdr.gene_count = EID_GENE_COUNT;
     hdr.cell_count = sim->world.cell_count;
     hdr.high_water = sim->organisms.high_water;
@@ -104,6 +104,8 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
     ok = ok && write_all(f, o->pathogen_antigen, sizeof(float), hw);
     ok = ok && write_all(f, o->infection_timer, sizeof(float), hw);
     ok = ok && write_all(f, o->immune_memory, sizeof(float), hw);
+    ok = ok && write_all(f, o->acclimated_temp, sizeof(float), hw);
+    ok = ok && write_all(f, o->induced_armor, sizeof(float), hw);
     ok = ok && write_all(f, o->sensed_food, sizeof(float), hw);
     ok = ok && write_all(f, o->sensed_grad_x, sizeof(float), hw);
     ok = ok && write_all(f, o->sensed_grad_y, sizeof(float), hw);
@@ -124,7 +126,7 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     eid_checkpoint_header_t hdr;
     if (!read_all(f, &hdr, sizeof(hdr), 1) ||
         hdr.magic != EIDOLON_CHECKPOINT_MAGIC ||
-        hdr.version != 5U ||
+        hdr.version != 6U ||
         hdr.gene_count != EID_GENE_COUNT) {
         fclose(f);
         return EID_ERR_INVALID_ARG;
@@ -217,6 +219,8 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     ok = ok && read_all(f, o->pathogen_antigen, sizeof(float), hw);
     ok = ok && read_all(f, o->infection_timer, sizeof(float), hw);
     ok = ok && read_all(f, o->immune_memory, sizeof(float), hw);
+    ok = ok && read_all(f, o->acclimated_temp, sizeof(float), hw);
+    ok = ok && read_all(f, o->induced_armor, sizeof(float), hw);
     ok = ok && read_all(f, o->sensed_food, sizeof(float), hw);
     ok = ok && read_all(f, o->sensed_grad_x, sizeof(float), hw);
     ok = ok && read_all(f, o->sensed_grad_y, sizeof(float), hw);

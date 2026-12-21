@@ -207,7 +207,7 @@ eid_handle_t eid_simulation_spawn_guild(
     if (h.index != EIDOLON_INVALID_INDEX) {
         eid_lineage_record_birth(
             &sim->lineage, sim->organisms.id[h.index], 0ULL, 0ULL,
-            sid, 0U, sim->timestep.tick, &g
+            sid, 0U, sim->timestep.tick, &g, NULL
         );
     }
     return h;
@@ -386,7 +386,7 @@ eid_status_t eid_simulation_init(eid_simulation_t* sim, const eid_sim_config_t* 
         return st;
     }
 
-    st = eid_lineage_log_init(&sim->lineage, 65536U);
+    st = eid_lineage_log_init(&sim->lineage, 262144U);
     if (st != EID_OK) {
         eid_simulation_destroy(sim);
         return st;
@@ -512,11 +512,13 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
             continue;
         }
 
-        /* Thermal Performance Curve + Habitat (Aquatic vs Terrestrial) speed modulation */
+        /* Thermal Performance Curve (with epigenetic acclimatization) + Habitat speed modulation */
         float local_temp = eid_world_sample_temperature(&sim->world, px, py);
+        float eff_opt_temp = 0.80f * org->genomes[i].genes[EID_GENE_OPTIMAL_TEMP] +
+                             0.20f * org->acclimated_temp[i];
         float tpc = thermal_performance(
             local_temp,
-            org->genomes[i].genes[EID_GENE_OPTIMAL_TEMP],
+            eff_opt_temp,
             org->genomes[i].genes[EID_GENE_TEMP_TOLERANCE]
         );
         bool in_water = eid_world_is_water(&sim->world, px, py);
@@ -926,9 +928,20 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
         }
 
         float local_temp = eid_world_sample_temperature(&sim->world, org->pos_x[i], org->pos_y[i]);
+        /* Phenotypic Plasticity: thermal acclimatization + Daphnia-style inducible defense */
+        org->acclimated_temp[i] += (local_temp - org->acclimated_temp[i]) * 0.015f * dt;
+        float alarm_val = eid_world_sample_alarm(&sim->world, org->pos_x[i], org->pos_y[i]);
+        if (alarm_val > 0.05f || org->behaviour[i] == (uint8_t)EID_EXT_FLEE) {
+            org->induced_armor[i] = clamp_f32(org->induced_armor[i] + 0.06f * dt, 0.0f, 0.25f);
+        } else {
+            org->induced_armor[i] = clamp_f32(org->induced_armor[i] - 0.012f * dt, 0.0f, 0.25f);
+        }
+
+        float eff_opt_temp = 0.80f * org->genomes[i].genes[EID_GENE_OPTIMAL_TEMP] +
+                             0.20f * org->acclimated_temp[i];
         float tpc = thermal_performance(
             local_temp,
-            org->genomes[i].genes[EID_GENE_OPTIMAL_TEMP],
+            eff_opt_temp,
             org->genomes[i].genes[EID_GENE_TEMP_TOLERANCE]
         );
         if (tpc < 0.30f) {
@@ -1194,7 +1207,7 @@ static uint32_t phase_reproduction(eid_simulation_t* sim) {
         if (ch.index != EIDOLON_INVALID_INDEX) {
             eid_lineage_record_birth(
                 &sim->lineage, org->id[ch.index], sp.parent_id, sp.parent_b_id,
-                child_species, child_gen, sim->timestep.tick, &child_pheno
+                child_species, child_gen, sim->timestep.tick, &child_pheno, &org->genomes[pi]
             );
             births += 1U;
         }

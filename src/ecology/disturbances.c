@@ -80,7 +80,7 @@ bool eid_ecology_resolve_predation(
     float aggr = o->genomes[pred_i].genes[EID_GENE_AGGRESSION];
     float pred_venom = o->genomes[pred_i].genes[EID_GENE_VENOM];
     float fear = o->genomes[prey_i].genes[EID_GENE_FEAR_RESPONSE];
-    float armor = o->genomes[prey_i].genes[EID_GENE_ARMOR];
+    float armor = clamp01(o->genomes[prey_i].genes[EID_GENE_ARMOR] + o->induced_armor[prey_i]);
     float prey_venom = o->genomes[prey_i].genes[EID_GENE_VENOM];
     float size_ratio = pred_mass / (pred_mass + prey_mass);
 

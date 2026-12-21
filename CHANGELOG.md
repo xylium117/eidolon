@@ -5,6 +5,17 @@ All notable changes to **Eidolon** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-21
+
+### Added — Deep Branched Family Trees, Cladogram & Trait-Space Mutation Graphs, and Phenotypic Plasticity
+- **O(children) Multi-Generation Lineage Graph** (`eidolon/analytics/lineage.h`, `src/analytics/lineage.c`):
+  - Expanded ring buffer to `262,144` entries with intrusive `child_head`/`next_sibling` links and per-birth `mutated_gene` + `mutated_delta` tracking.
+- **Deep Family Tree & Recursive Mutation Graph Windows** (`src/ui/gui_app.cpp`):
+  - Added dedicated zoomable/pannable **Deep Family Tree (Pedigree)** window tracing up to 5 ancestor generations (diploid parents/grandparents) and up to 4 descendant generations with non-overlapping subtree layout and click-to-focus.
+  - Upgraded **Phylogenetic & Mutation Graph** with DFS-ordered **Recursive Cladogram** (up to 256 clades, Bezier forks, inline mutation badges) and **2D Adaptive Radiation (Trait Space)** tab with selectable gene axes and ancestor→descendant arrows.
+- **Phenotypic Plasticity & Epigenetics** (`eidolon/organism/organism.h`, `src/core/simulation.c`, `src/ecology/disturbances.c`):
+  - Added within-lifetime **Thermal Acclimatization** (`acclimated_temp`) and *Daphnia*-style **Inducible Armor** (`induced_armor` triggered by alarm pheromone/fleeing), persisted in `EID6` checkpoints.
+
 ## [2.0.1] - 2026-12-21
 
 ### Changed — Closed-Cycle Lotka-Volterra Limit-Cycle Dynamics & Phase Portrait
@@ -69,6 +80,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Right Organism Inspector panel (lineage, age, energy bar, all 18 normalized genes histogram & table).
   - Bottom Evolution Analytics panel (live rolling plots for Population, Nutrients, Mean Generation, and Genetic Variance).
 - **Local vcpkg Dependencies Installed**: `glfw3`, `glad`, `imgui[core,glfw-binding,opengl3-binding]`, `sqlite3`.
+
+## [2.1.0] - 2026-12-21
+
+### Added — Deep Branched Family Trees, Cladogram & Trait-Space Mutation Graphs, and Phenotypic Plasticity
+- **O(children) Multi-Generation Lineage Graph** (`eidolon/analytics/lineage.h`, `src/analytics/lineage.c`):
+  - Expanded ring buffer to `262,144` entries with intrusive `child_head`/`next_sibling` links and per-birth `mutated_gene` + `mutated_delta` tracking.
+- **Deep Family Tree & Recursive Mutation Graph Windows** (`src/ui/gui_app.cpp`):
+  - Added dedicated zoomable/pannable **Deep Family Tree (Pedigree)** window tracing up to 5 ancestor generations (diploid parents/grandparents) and up to 4 descendant generations with non-overlapping subtree layout and click-to-focus.
+  - Upgraded **Phylogenetic & Mutation Graph** with DFS-ordered **Recursive Cladogram** (up to 256 clades, Bezier forks, inline mutation badges) and **2D Adaptive Radiation (Trait Space)** tab with selectable gene axes and ancestor→descendant arrows.
+- **Phenotypic Plasticity & Epigenetics** (`eidolon/organism/organism.h`, `src/core/simulation.c`, `src/ecology/disturbances.c`):
+  - Added within-lifetime **Thermal Acclimatization** (`acclimated_temp`) and *Daphnia*-style **Inducible Armor** (`induced_armor` triggered by alarm pheromone/fleeing), persisted in `EID6` checkpoints.
 
 ## [2.0.1] - 2026-12-21
 

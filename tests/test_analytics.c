@@ -26,12 +26,13 @@ int main(void) {
     TEST_ASSERT(reg.records[1].divergence_dist > 0.0f);
     TEST_ASSERT(reg.records[1].dominant_gene < EID_GENE_COUNT);
 
-    /* Lineage ring buffer birth/death/children lookup */
+    /* Lineage ring buffer multi-generation intrusive birth/death/children lookup */
     eid_lineage_log_t log;
     TEST_ASSERT(eid_lineage_log_init(&log, 64U) == EID_OK);
-    eid_lineage_record_birth(&log, 10ULL, 0ULL, 0ULL, s1, 0U, 0ULL, &a);
-    eid_lineage_record_birth(&log, 11ULL, 0ULL, 0ULL, s2, 0U, 0ULL, &b);
-    eid_lineage_record_birth(&log, 12ULL, 10ULL, 11ULL, s1, 1U, 5ULL, &child);
+    eid_lineage_record_birth(&log, 10ULL, 0ULL, 0ULL, s1, 0U, 0ULL, &a, NULL);
+    eid_lineage_record_birth(&log, 11ULL, 0ULL, 0ULL, s2, 0U, 0ULL, &b, NULL);
+    eid_lineage_record_birth(&log, 12ULL, 10ULL, 11ULL, s1, 1U, 5ULL, &child, &a);
+    eid_lineage_record_birth(&log, 15ULL, 12ULL, 0ULL, s1, 2U, 10ULL, &b, &child);
     eid_lineage_record_death(&log, 10ULL, 20ULL, EID_DEATH_PREDATION);
 
     const eid_lineage_entry_t* found_p = eid_lineage_find(&log, 10ULL);
@@ -39,6 +40,10 @@ int main(void) {
     const eid_lineage_entry_t* kids[4];
     TEST_ASSERT(eid_lineage_find_children(&log, 10ULL, kids, 4U) == 1U);
     TEST_ASSERT(kids[0]->id == 12ULL);
+    TEST_ASSERT(kids[0]->mutated_gene < EID_GENE_COUNT);
+    const eid_lineage_entry_t* grandkids[4];
+    TEST_ASSERT(eid_lineage_find_children(&log, 12ULL, grandkids, 4U) == 1U);
+    TEST_ASSERT(grandkids[0]->id == 15ULL);
     eid_lineage_log_destroy(&log);
 
     eid_organism_store_t store;

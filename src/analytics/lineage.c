@@ -1,5 +1,6 @@
 #include "eidolon/analytics/lineage.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -35,10 +36,12 @@ void eid_lineage_record_birth(
     uint32_t species_id,
     uint32_t generation,
     uint64_t birth_tick,
-    const eid_genome_t* genome
+    const eid_genome_t* genome,
+    const eid_genome_t* parent_genome
 ) {
     if (!log || !log->entries || id == 0ULL) return;
     eid_lineage_entry_t* e = &log->entries[(uint32_t)id & log->mask];
+    memset(e, 0, sizeof(*e));
     e->id = id;
     e->parent_a_id = parent_a_id;
     e->parent_b_id = parent_b_id;
@@ -47,6 +50,7 @@ void eid_lineage_record_birth(
     e->birth_tick = birth_tick;
     e->death_tick = 0ULL;
     e->death_cause = (uint8_t)EID_DEATH_ALIVE;
+
     if (genome) {
         e->food_pref = genome->genes[EID_GENE_FOOD_PREFERENCE];
         e->armor = genome->genes[EID_GENE_ARMOR];
@@ -55,7 +59,31 @@ void eid_lineage_record_birth(
         e->lifespan_gene = genome->genes[EID_GENE_LIFESPAN];
         e->optimal_temp = genome->genes[EID_GENE_OPTIMAL_TEMP];
         e->aquatic = genome->genes[EID_GENE_AQUATIC];
+
+        if (parent_a_id != 0ULL && parent_genome) {
+            float max_nd = -1.0f;
+            for (int g = 0; g < EID_GENE_COUNT; ++g) {
+                float na = eid_genome_normalize_gene((eid_gene_id_t)g, genome->genes[g]);
+                float nb = eid_genome_normalize_gene((eid_gene_id_t)g, parent_genome->genes[g]);
+                float nd = fabsf(na - nb);
+                if (nd > max_nd) {
+                    max_nd = nd;
+                    e->mutated_gene = (uint32_t)g;
+                    e->mutated_delta = genome->genes[g] - parent_genome->genes[g];
+                }
+            }
+        }
     }
+
+    /* Link into parent A's intrusive O(1) child list */
+    if (parent_a_id != 0ULL) {
+        eid_lineage_entry_t* pa = &log->entries[(uint32_t)parent_a_id & log->mask];
+        if (pa->id == parent_a_id) {
+            e->next_sibling = pa->child_head;
+            pa->child_head = id;
+        }
+    }
+
     log->total_recorded += 1ULL;
 }
 
@@ -88,13 +116,20 @@ uint32_t eid_lineage_find_children(
     if (!log || !log->entries || parent_id == 0ULL || !out_children || max_out == 0U) {
         return 0U;
     }
+    const eid_lineage_entry_t* p = eid_lineage_find(log, parent_id);
+    if (!p) return 0U;
+
     uint32_t found = 0U;
-    uint32_t scan = (log->capacity < 8192U) ? log->capacity : 8192U;
-    for (uint32_t offset = 1U; offset < scan && found < max_out; ++offset) {
-        const eid_lineage_entry_t* e = &log->entries[(uint32_t)(parent_id + offset) & log->mask];
-        if (e->id > parent_id && (e->parent_a_id == parent_id || e->parent_b_id == parent_id)) {
-            out_children[found++] = e;
+    uint64_t cur = p->child_head;
+    uint32_t guard = 0U;
+    while (cur != 0ULL && found < max_out && guard < 128U) {
+        const eid_lineage_entry_t* c = eid_lineage_find(log, cur);
+        if (!c || (c->parent_a_id != parent_id && c->parent_b_id != parent_id)) {
+            break;
         }
+        out_children[found++] = c;
+        cur = c->next_sibling;
+        guard += 1U;
     }
     return found;
 }

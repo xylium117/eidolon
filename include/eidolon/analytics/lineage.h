@@ -23,11 +23,15 @@ typedef struct eid_lineage_entry {
     uint64_t id;
     uint64_t parent_a_id;
     uint64_t parent_b_id;
+    uint64_t child_head;    /* Intrusive linked list of direct offspring */
+    uint64_t next_sibling;
     uint32_t species_id;
     uint32_t generation;
     uint64_t birth_tick;
     uint64_t death_tick;
     uint8_t death_cause;
+    uint32_t mutated_gene;
+    float mutated_delta;
     float food_pref;
     float armor;
     float body_size;
@@ -39,7 +43,7 @@ typedef struct eid_lineage_entry {
 
 /**
  * Fixed-capacity power-of-two ring buffer indexed directly by (organism_id & mask).
- * Zero per-tick heap allocations; O(1) pedigree lookup for the last 65,536 organisms.
+ * Zero per-tick heap allocations; O(1) pedigree lookup & O(children) subtree traversal.
  */
 typedef struct eid_lineage_log {
     eid_lineage_entry_t* entries;
@@ -60,7 +64,8 @@ void eid_lineage_record_birth(
     uint32_t species_id,
     uint32_t generation,
     uint64_t birth_tick,
-    const eid_genome_t* genome
+    const eid_genome_t* genome,
+    const eid_genome_t* parent_genome
 );
 
 void eid_lineage_record_death(

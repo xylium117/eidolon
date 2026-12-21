@@ -71,6 +71,9 @@ eid_status_t eid_organism_store_init(eid_organism_store_t* store, uint32_t capac
     EID_ALLOC_ARRAY(store, infection_timer, float, capacity);
     EID_ALLOC_ARRAY(store, immune_memory, float, capacity);
 
+    EID_ALLOC_ARRAY(store, acclimated_temp, float, capacity);
+    EID_ALLOC_ARRAY(store, induced_armor, float, capacity);
+
     EID_ALLOC_ARRAY(store, sensed_food, float, capacity);
     EID_ALLOC_ARRAY(store, sensed_grad_x, float, capacity);
     EID_ALLOC_ARRAY(store, sensed_grad_y, float, capacity);
@@ -124,6 +127,9 @@ void eid_organism_store_destroy(eid_organism_store_t* store) {
     free(store->pathogen_antigen);
     free(store->infection_timer);
     free(store->immune_memory);
+
+    free(store->acclimated_temp);
+    free(store->induced_armor);
 
     free(store->sensed_food);
     free(store->sensed_grad_x);
@@ -232,6 +238,8 @@ eid_handle_t eid_organism_spawn(eid_organism_store_t* store, const eid_spawn_par
     store->pathogen_antigen[i] = 0.0f;
     store->infection_timer[i] = 0.0f;
     store->immune_memory[i] = -1.0f;
+    store->acclimated_temp[i] = store->genomes[i].genes[EID_GENE_OPTIMAL_TEMP];
+    store->induced_armor[i] = 0.0f;
 
     store->sensed_food[i] = 0.0f;
     store->sensed_grad_x[i] = 0.0f;
@@ -266,6 +274,8 @@ uint64_t eid_organism_store_hash(const eid_organism_store_t* store, uint64_t has
         hash = eid_hash_u32(hash, store->infected[i]);
         hash = eid_hash_u32(hash, store->life_stage[i]);
         hash = eid_hash_u32(hash, store->offspring_count[i]);
+        hash = eid_hash_f32(hash, store->acclimated_temp[i]);
+        hash = eid_hash_f32(hash, store->induced_armor[i]);
         for (int g = 0; g < EID_GENE_COUNT; ++g) {
             hash = eid_hash_f32(hash, store->genomes[i].genes[g]);
         }

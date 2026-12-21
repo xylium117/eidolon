@@ -70,6 +70,10 @@ typedef struct eid_organism_store {
     float* infection_timer;
     float* immune_memory;    /* Learned resistance to last cleared strain */
 
+    /* Phenotypic plasticity & epigenetic acclimatization */
+    float* acclimated_temp;  /* Shifts gradually toward ambient temperature */
+    float* induced_armor;    /* Inducible defensive spines when alarm signals are high */
+
     /* Sensing cache */
     float* sensed_food;
     float* sensed_grad_x;
