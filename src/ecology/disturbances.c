@@ -55,33 +55,42 @@ bool eid_ecology_resolve_predation(
     }
 
     float food_pref = o->genomes[pred_i].genes[EID_GENE_FOOD_PREFERENCE];
-    if (food_pref < 0.45f) {
-        return false; /* Herbivore */
+    if (food_pref < 0.50f) {
+        return false; /* Non-predator */
+    }
+
+    /* Satiated predator with a full gut will not waste energy hunting. */
+    float gut_cap = 22.0f * o->body_size[pred_i];
+    if (o->gut_food[pred_i] >= gut_cap) {
+        return false;
     }
 
     float pred_mass = o->mass[pred_i];
     float prey_mass = o->mass[prey_i];
-    if (pred_mass < prey_mass * 0.70f) {
-        return false; /* Too small to subdue target */
+    if (pred_mass < prey_mass * 0.75f) {
+        return false;
     }
 
-    /* Attack energy cost ensures failed hunts carry a real penalty. */
-    float attack_cost = (2.5f + 1.5f * pred_mass) * dt;
+    float attack_cost = (2.8f + 1.6f * pred_mass) * dt;
     o->energy[pred_i] -= attack_cost;
 
     float aggr = o->genomes[pred_i].genes[EID_GENE_AGGRESSION];
     float fear = o->genomes[prey_i].genes[EID_GENE_FEAR_RESPONSE];
+    float armor = o->genomes[prey_i].genes[EID_GENE_ARMOR];
     float size_ratio = pred_mass / (pred_mass + prey_mass);
-    float capture_prob = clamp01(size_ratio * (0.45f + 0.55f * aggr) * (1.0f - 0.35f * fear));
+    float capture_prob = clamp01(
+        size_ratio * (0.45f + 0.55f * aggr) * (1.0f - 0.35f * fear) * (1.0f - 0.50f * armor)
+    );
 
     if (eid_rng_float01(&sim->rng.events) > capture_prob) {
         return false;
     }
 
-    float gain = (20.0f + o->energy[prey_i] * 0.55f) * (0.60f + 0.40f * food_pref);
-    o->energy[pred_i] += gain;
-    if (o->energy[pred_i] > o->max_energy[pred_i]) {
-        o->energy[pred_i] = o->max_energy[pred_i];
+    /* Captured biomass enters the predator's gut + leaves leftover carrion for scavengers! */
+    float meat_units = (2.2f * prey_mass + o->energy[prey_i] * 0.055f) * (0.65f + 0.35f * food_pref);
+    o->gut_food[pred_i] += meat_units;
+    if (sim->config.recycling_enabled) {
+        eid_world_deposit_carrion(&sim->world, o->pos_x[prey_i], o->pos_y[prey_i], meat_units * 0.35f);
     }
 
     eid_handle_t prey_h;

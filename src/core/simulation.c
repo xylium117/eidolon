@@ -10,16 +10,22 @@
 
 #define EID_TWO_PI 6.28318530717958647692f
 
+static float clamp_f32(float v, float lo, float hi) {
+    if (v < lo) return lo;
+    if (v > hi) return hi;
+    return v;
+}
+
 eid_metabolism_config_t eid_metabolism_config_default(void) {
     eid_metabolism_config_t m;
     m.movement_coeff = 0.0028f;
     m.mass_exponent = 0.75f;
     m.speed_exponent = 2.0f;
     m.sensory_coeff = 0.012f;
-    m.consumption_rate = 1.6f;
-    m.nutrient_energy_gain = 10.0f;
-    m.recycle_fraction = 0.65f;
-    m.repro_energy_cost = 0.12f;
+    m.consumption_rate = 1.75f;
+    m.nutrient_energy_gain = 10.5f;
+    m.recycle_fraction = 0.70f;
+    m.repro_energy_cost = 0.14f;
     return m;
 }
 
@@ -28,15 +34,19 @@ eid_sim_config_t eid_sim_config_default(void) {
     memset(&cfg, 0, sizeof(cfg));
     cfg.seed = 12345ULL;
     cfg.tick_rate_hz = 10.0;
-    cfg.initial_population = 120U;
+    cfg.initial_population = 140U;
     cfg.max_population = 4096U;
-    cfg.initial_energy = 75.0f;
+    cfg.initial_energy = 80.0f;
     cfg.mutation_enabled = true;
     cfg.recycling_enabled = true;
     cfg.predation_enabled = true;
     cfg.pheromones_enabled = true;
-    cfg.initial_predator_fraction = 0.15f;
-    cfg.speciation_threshold = 0.22f;
+    cfg.sexual_reproduction = true;
+    cfg.pathogens_enabled = true;
+    cfg.seasons_enabled = true;
+    cfg.use_neural_brains = false;
+    cfg.initial_predator_fraction = 0.16f;
+    cfg.speciation_threshold = 0.24f;
     cfg.worker_threads = 1U;
     cfg.world = eid_world_config_default();
     cfg.mutation = eid_mutation_params_default();
@@ -63,26 +73,70 @@ eid_status_t eid_sim_config_validate(const eid_sim_config_t* config) {
     return EID_OK;
 }
 
-eid_handle_t eid_simulation_spawn_at(
+/**
+ * Asymmetric biological Thermal Performance Curve (TPC) in [0.15, 1.0].
+ * Cold slows metabolism/speed gently; overheating drops performance sharply.
+ */
+static float thermal_performance(float local_temp, float opt_temp, float tol) {
+    if (tol < 2.0f) tol = 2.0f;
+    float diff = local_temp - opt_temp;
+    float norm = diff / tol;
+    float perf = (diff <= 0.0f) ? expf(-0.45f * norm * norm) : expf(-1.40f * norm * norm);
+    return clamp_f32(perf, 0.15f, 1.0f);
+}
+
+eid_handle_t eid_simulation_spawn_guild(
     eid_simulation_t* sim,
     float x,
     float y,
-    bool predator
+    int guild
 ) {
     if (!sim || sim->organisms.pool.alive_count >= sim->organisms.capacity) {
         return eid_handle_invalid();
     }
     eid_genome_t g;
     eid_genome_init_random(&g, &sim->rng.init);
-    if (predator) {
-        g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.70f, 0.96f);
-        g.genes[EID_GENE_AGGRESSION] = eid_rng_range_f32(&sim->rng.init, 0.65f, 0.95f);
-        g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 1.35f, 2.05f);
-        g.genes[EID_GENE_MAX_SPEED] = eid_rng_range_f32(&sim->rng.init, 36.0f, 60.0f);
+
+    float local_temp = eid_world_sample_temperature(&sim->world, x, y);
+    g.genes[EID_GENE_OPTIMAL_TEMP] = clamp_f32(local_temp + eid_rng_gaussian(&sim->rng.init, 0.0f, 2.0f), 4.0f, 36.0f);
+
+    if (guild == 1) {
+        /* Strict Carnivore Predator */
+        g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.78f, 0.96f);
+        g.genes[EID_GENE_AGGRESSION] = eid_rng_range_f32(&sim->rng.init, 0.70f, 0.95f);
+        g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 1.35f, 1.95f);
+        g.genes[EID_GENE_MAX_SPEED] = eid_rng_range_f32(&sim->rng.init, 40.0f, 62.0f);
+        g.genes[EID_GENE_DETRITIVORY] = eid_rng_range_f32(&sim->rng.init, 0.05f, 0.20f);
+        g.genes[EID_GENE_ARMOR] = eid_rng_range_f32(&sim->rng.init, 0.10f, 0.30f);
+    } else if (guild == 2) {
+        /* Detritivore / Scavenger */
+        g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.10f, 0.30f);
+        g.genes[EID_GENE_DETRITIVORY] = eid_rng_range_f32(&sim->rng.init, 0.75f, 0.98f);
+        g.genes[EID_GENE_TOXICITY_RESISTANCE] = eid_rng_range_f32(&sim->rng.init, 0.55f, 0.90f);
+        g.genes[EID_GENE_ARMOR] = eid_rng_range_f32(&sim->rng.init, 0.35f, 0.65f);
+        g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 0.75f, 1.25f);
+    } else if (guild == 3) {
+        /* Armored Temperate/Warm Grazer */
+        g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.02f, 0.15f);
+        g.genes[EID_GENE_ARMOR] = eid_rng_range_f32(&sim->rng.init, 0.45f, 0.80f);
+        g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 1.05f, 1.50f);
+        g.genes[EID_GENE_METABOLIC_EFFICIENCY] = eid_rng_range_f32(&sim->rng.init, 1.15f, 1.65f);
+        g.genes[EID_GENE_DETRITIVORY] = eid_rng_range_f32(&sim->rng.init, 0.05f, 0.20f);
     } else {
-        g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.02f, 0.25f);
+        /* Agile Camouflaged Grazer */
+        g.genes[EID_GENE_FOOD_PREFERENCE] = eid_rng_range_f32(&sim->rng.init, 0.02f, 0.16f);
+        g.genes[EID_GENE_CAMOUFLAGE] = eid_rng_range_f32(&sim->rng.init, 0.45f, 0.85f);
+        g.genes[EID_GENE_FEAR_RESPONSE] = eid_rng_range_f32(&sim->rng.init, 0.65f, 0.95f);
+        g.genes[EID_GENE_MAX_SPEED] = eid_rng_range_f32(&sim->rng.init, 32.0f, 52.0f);
+        g.genes[EID_GENE_BODY_SIZE] = eid_rng_range_f32(&sim->rng.init, 0.70f, 1.05f);
+        g.genes[EID_GENE_DETRITIVORY] = eid_rng_range_f32(&sim->rng.init, 0.05f, 0.20f);
     }
     eid_genome_clamp(&g);
+
+    eid_diploid_genome_t dip;
+    eid_diploid_from_haploid(&dip, &g);
+    eid_neural_net_t brain;
+    eid_nn_init_random(&brain, &sim->rng.init, 0.65f);
 
     uint32_t sid = eid_species_classify(&sim->species, &g, 0U, sim->timestep.tick);
     float angle = eid_rng_range_f32(&sim->rng.init, 0.0f, EID_TWO_PI);
@@ -93,26 +147,50 @@ eid_handle_t eid_simulation_spawn_at(
     eid_world_apply_boundary(&sim->world, &pos, &vel);
 
     eid_spawn_params_t sp;
+    memset(&sp, 0, sizeof(sp));
     sp.parent_id = 0ULL;
+    sp.parent_b_id = 0ULL;
     sp.species_id = sid;
     sp.generation = 0U;
     sp.birth_tick = sim->timestep.tick;
     sp.position = pos;
     sp.velocity = vel;
-    sp.initial_energy = sim->config.initial_energy * (predator ? 1.25f : 1.0f);
+    sp.initial_energy = sim->config.initial_energy * (guild == 1 ? 1.35f : 1.0f);
+    sp.initial_growth = 1.0f;
     sp.genome = &g;
+    sp.diploid = &dip;
+    sp.brain = &brain;
     return eid_organism_spawn(&sim->organisms, &sp);
 }
 
+eid_handle_t eid_simulation_spawn_at(eid_simulation_t* sim, float x, float y, bool predator) {
+    return eid_simulation_spawn_guild(sim, x, y, predator ? 1 : 0);
+}
+
 static void spawn_initial_population(eid_simulation_t* sim) {
-    uint32_t pred_target = sim->config.predation_enabled
-                               ? (uint32_t)(sim->config.initial_population * sim->config.initial_predator_fraction)
-                               : 0U;
-    for (uint32_t i = 0; i < sim->config.initial_population; ++i) {
+    uint32_t total = sim->config.initial_population;
+    uint32_t pred_n = sim->config.predation_enabled
+                          ? (uint32_t)(total * sim->config.initial_predator_fraction)
+                          : 0U;
+    uint32_t scav_n = total / 6U;
+
+    for (uint32_t i = 0; i < total; ++i) {
         float x = eid_rng_range_f32(&sim->rng.init, 0.0f, sim->world.config.width);
         float y = eid_rng_range_f32(&sim->rng.init, 0.0f, sim->world.config.height);
-        bool is_pred = (i < pred_target);
-        (void)eid_simulation_spawn_at(sim, x, y, is_pred);
+        int guild = 0;
+        if (i < pred_n) {
+            guild = 1; /* Strict carnivore predator */
+        } else if (i < pred_n + scav_n) {
+            guild = 2; /* Scavenger / detritivore */
+        } else if ((i & 1U) == 0U) {
+            /* Warm-band armored grazer */
+            y = eid_rng_range_f32(&sim->rng.init, sim->world.config.height * 0.28f, sim->world.config.height * 0.72f);
+            guild = 3;
+        } else {
+            /* Cool-band agile camouflaged grazer */
+            guild = 0;
+        }
+        (void)eid_simulation_spawn_guild(sim, x, y, guild);
     }
 }
 
@@ -121,35 +199,29 @@ static void collect_statistics(eid_simulation_t* sim) {
     uint32_t prev_pop = sim->stats.population;
     uint32_t prev_species = sim->stats.active_species;
 
-    uint32_t alive = 0U;
-    uint32_t herbs = 0U;
-    uint32_t preds = 0U;
-    double sum_energy = 0.0;
-    double sum_gen = 0.0;
-    double sum_age = 0.0;
-    double sum_speed = 0.0;
-    double sum_size = 0.0;
-    double sum_eff = 0.0;
-    double sum_sense = 0.0;
-
+    uint32_t alive = 0U, herbs = 0U, preds = 0U, scavs = 0U, inf = 0U;
+    double sum_energy = 0.0, sum_gen = 0.0, sum_age = 0.0;
+    double sum_speed = 0.0, sum_size = 0.0, sum_eff = 0.0, sum_sense = 0.0;
     double trait_sum[EID_GENE_COUNT] = {0.0};
     double trait_sq_sum[EID_GENE_COUNT] = {0.0};
 
     for (uint32_t i = 0; i < org->high_water; ++i) {
         if (!org->pool.alive[i]) continue;
         alive += 1U;
-        if (org->genomes[i].genes[EID_GENE_FOOD_PREFERENCE] >= 0.45f) {
-            preds += 1U;
-        } else {
-            herbs += 1U;
-        }
+        float fp = org->genomes[i].genes[EID_GENE_FOOD_PREFERENCE];
+        float det = org->genomes[i].genes[EID_GENE_DETRITIVORY];
+        if (fp >= 0.55f) preds += 1U;
+        else if (det >= 0.55f) scavs += 1U;
+        else herbs += 1U;
+        if (org->infected[i]) inf += 1U;
+
         sum_energy += (double)org->energy[i];
         sum_gen += (double)org->generation[i];
         sum_age += (double)org->age[i];
         sum_speed += (double)org->genomes[i].genes[EID_GENE_MAX_SPEED];
-        sum_size += (double)org->genomes[i].genes[EID_GENE_BODY_SIZE];
+        sum_size += (double)org->body_size[i];
         sum_eff += (double)org->genomes[i].genes[EID_GENE_METABOLIC_EFFICIENCY];
-        sum_sense += (double)org->genomes[i].genes[EID_GENE_SENSORY_RADIUS];
+        sum_sense += (double)org->sensory_radius[i];
 
         for (int g = 0; g < EID_GENE_COUNT; ++g) {
             double nv = (double)eid_genome_normalize_gene((eid_gene_id_t)g, org->genomes[i].genes[g]);
@@ -165,12 +237,17 @@ static void collect_statistics(eid_simulation_t* sim) {
     sim->stats.population = alive;
     sim->stats.herbivore_count = herbs;
     sim->stats.predator_count = preds;
+    sim->stats.scavenger_count = scavs;
+    sim->stats.infected_count = inf;
     sim->stats.active_species = sim->species.active_count;
     sim->stats.total_species = sim->species.count;
     sim->stats.species_entropy = sim->analytics.species_shannon_entropy;
     sim->stats.emergence_flags = sim->analytics.emergence_flags;
     sim->stats.total_organism_energy = sum_energy;
     sim->stats.total_world_nutrients = eid_world_recompute_total_nutrients(&sim->world);
+    sim->stats.total_world_carrion = sim->world.total_carrion;
+    sim->stats.current_light = sim->world.current_light;
+    sim->stats.seasonal_temp_offset = sim->world.seasonal_temp_offset;
 
     if (alive > 0U) {
         double inv = 1.0 / (double)alive;
@@ -210,7 +287,7 @@ eid_status_t eid_simulation_init(eid_simulation_t* sim, const eid_sim_config_t* 
     memset(sim, 0, sizeof(*sim));
     sim->config = *config;
     if (sim->config.speciation_threshold <= 0.0f) {
-        sim->config.speciation_threshold = 0.22f;
+        sim->config.speciation_threshold = 0.24f;
     }
 
     eid_rng_streams_init(&sim->rng, sim->config.seed);
@@ -229,8 +306,7 @@ eid_status_t eid_simulation_init(eid_simulation_t* sim, const eid_sim_config_t* 
         &sim->spatial_grid,
         sim->world.config.width,
         sim->world.config.height,
-        32U,
-        32U,
+        32U, 32U,
         sim->config.max_population
     );
     if (st != EID_OK) {
@@ -306,9 +382,7 @@ void eid_simulation_set_threads(eid_simulation_t* sim, uint32_t num_threads) {
         sim->config.worker_threads = 1U;
         return;
     }
-    if (sim->thread_pool && eid_thread_pool_size(sim->thread_pool) == num_threads) {
-        return;
-    }
+    if (sim->thread_pool && eid_thread_pool_size(sim->thread_pool) == num_threads) return;
     eid_thread_pool_destroy(sim->thread_pool);
     sim->thread_pool = eid_thread_pool_create(num_threads);
     sim->config.worker_threads = sim->thread_pool ? num_threads : 1U;
@@ -321,7 +395,6 @@ typedef struct sense_move_ctx {
 } sense_move_ctx_t;
 
 static float deterministic_wander_jitter(uint64_t tick, uint64_t org_id) {
-    /* Stateless hash-based deterministic jitter — safe for parallel worker threads! */
     uint64_t h = (tick * 0x9e3779b97f4a7c15ULL) ^ (org_id * 0xbf58476d1ce4e5b9ULL);
     h ^= h >> 30U;
     h *= 0xbf58476d1ce4e5b9ULL;
@@ -337,6 +410,7 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
     eid_organism_store_t* org = &sim->organisms;
     bool predation_on = sim->config.predation_enabled;
     bool pheromones_on = sim->config.pheromones_enabled;
+    bool nn_mode = sim->config.use_neural_brains;
 
     uint32_t neighbours[24];
 
@@ -349,9 +423,24 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
         float sense_r = org->sensory_radius[i];
         float my_mass = org->mass[i];
         float my_pref = org->genomes[i].genes[EID_GENE_FOOD_PREFERENCE];
+        float my_det = org->genomes[i].genes[EID_GENE_DETRITIVORY];
+
+        /* Thermal Performance Curve modulates movement speed & agility! */
+        float local_temp = eid_world_sample_temperature(&sim->world, px, py);
+        float tpc = thermal_performance(
+            local_temp,
+            org->genomes[i].genes[EID_GENE_OPTIMAL_TEMP],
+            org->genomes[i].genes[EID_GENE_TEMP_TOLERANCE]
+        );
 
         float food = eid_world_sample_nutrient(&sim->world, px, py);
         eid_vec2_t food_grad = eid_world_nutrient_gradient(&sim->world, px, py);
+        if (my_det >= 0.50f) {
+            /* Scavengers track carrion smell preferentially! */
+            eid_vec2_t cg = eid_world_carrion_gradient(&sim->world, px, py);
+            food_grad.x = food_grad.x * 0.35f + cg.x * 1.8f;
+            food_grad.y = food_grad.y * 0.35f + cg.y * 1.8f;
+        }
         eid_vec2_t pher_grad = pheromones_on
                                    ? eid_world_pheromone_gradient(&sim->world, px, py)
                                    : eid_vec2_make(0.0f, 0.0f);
@@ -360,7 +449,6 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
         org->sensed_grad_x[i] = food_grad.x;
         org->sensed_grad_y[i] = food_grad.y;
 
-        /* Spatial neighbour query for predator/prey awareness. */
         float threat_urgency = 0.0f;
         eid_vec2_t threat_dir = eid_vec2_make(0.0f, 0.0f);
         float prey_opp = 0.0f;
@@ -379,6 +467,7 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
                 uint32_t j = neighbours[k];
                 float other_mass = org->mass[j];
                 float other_pref = org->genomes[j].genes[EID_GENE_FOOD_PREFERENCE];
+                float other_camo = org->genomes[j].genes[EID_GENE_CAMOUFLAGE];
                 eid_vec2_t delta = eid_world_delta(
                     &sim->world,
                     eid_vec2_make(px, py),
@@ -387,16 +476,18 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
                 float d2 = delta.x * delta.x + delta.y * delta.y;
 
                 /* Threat: larger carnivore */
-                if (other_pref >= 0.45f && other_mass >= my_mass * 0.70f && d2 < best_threat_d2) {
+                if (other_pref >= 0.50f && other_mass >= my_mass * 0.75f && d2 < best_threat_d2) {
                     best_threat_d2 = d2;
                     float dist = sqrtf(d2 + 1e-6f);
                     threat_urgency = 1.0f - (dist / sense_r);
                     threat_dir = eid_vec2_make(-delta.x / dist, -delta.y / dist);
                 }
 
-                /* Prey: if I'm carnivorous/omnivorous and target is smaller & different species */
-                if (my_pref >= 0.45f && my_mass >= other_mass * 0.70f &&
-                    org->species_id[j] != org->species_id[i] && d2 < best_prey_d2) {
+                /* Prey: camouflaged prey have reduced effective detection range! */
+                float detect_r = sense_r * (1.0f - 0.55f * other_camo);
+                if (my_pref >= 0.50f && my_mass >= other_mass * 0.75f &&
+                    org->species_id[j] != org->species_id[i] &&
+                    d2 < best_prey_d2 && d2 <= detect_r * detect_r) {
                     best_prey_d2 = d2;
                     float dist = sqrtf(d2 + 1e-6f);
                     prey_opp = 1.0f - (dist / sense_r);
@@ -407,70 +498,97 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
         }
 
         float max_e = (org->max_energy[i] > 1e-4f) ? org->max_energy[i] : 1.0f;
-        float e_norm = org->energy[i] / max_e;
-        if (e_norm < 0.0f) e_norm = 0.0f;
-        if (e_norm > 1.0f) e_norm = 1.0f;
-
+        float e_norm = clamp_f32(org->energy[i] / max_e, 0.0f, 1.0f);
         float food_grad_mag = sqrtf(food_grad.x * food_grad.x + food_grad.y * food_grad.y);
         float pher_grad_mag = sqrtf(pher_grad.x * pher_grad.x + pher_grad.y * pher_grad.y);
 
-        eid_utility_inputs_t ui;
-        ui.hunger = 1.0f - e_norm;
-        ui.food_grad_mag = (food_grad_mag > 1.0f) ? 1.0f : food_grad_mag;
-        ui.threat_urgency = threat_urgency;
-        ui.prey_opportunity = prey_opp;
-        ui.signal_strength = (pher_grad_mag * 8.0f > 1.0f) ? 1.0f : (pher_grad_mag * 8.0f);
-        ui.ready_to_repro = (org->energy[i] >= org->genomes[i].genes[EID_GENE_REPRO_THRESHOLD]) ? 1.0f : 0.0f;
+        float max_speed = org->genomes[i].genes[EID_GENE_MAX_SPEED] * tpc * (0.65f + 0.35f * org->growth_stage[i]);
+        /* Armor slows top speed slightly */
+        max_speed *= (1.0f - 0.25f * org->genomes[i].genes[EID_GENE_ARMOR]);
+        float max_accel = org->genomes[i].genes[EID_GENE_ACCELERATION] * tpc;
 
-        eid_utility_scores_t us;
-        eid_utility_evaluate(&org->genomes[i], &ui, &us);
-        org->behaviour[i] = (uint8_t)us.selected;
-
-        float max_speed = org->genomes[i].genes[EID_GENE_MAX_SPEED];
-        float max_accel = org->genomes[i].genes[EID_GENE_ACCELERATION];
         float target_speed = max_speed;
         float dir_x = cosf(org->orientation[i]);
         float dir_y = sinf(org->orientation[i]);
 
-        switch (us.selected) {
-            case EID_EXT_FLEE:
-                dir_x = threat_dir.x;
-                dir_y = threat_dir.y;
-                target_speed = max_speed;
-                break;
-            case EID_EXT_HUNT:
-                if (best_prey != EIDOLON_INVALID_INDEX) {
-                    dir_x = prey_dir.x;
-                    dir_y = prey_dir.y;
-                    sim->hunt_target[i] = best_prey;
+        if (nn_mode) {
+            /* Evolved Recurrent Neural Brain controller */
+            float nn_in[EID_NN_INPUTS] = {
+                e_norm,
+                clamp_f32(food / 20.0f, 0.0f, 1.0f),
+                clamp_f32(food_grad.x * 2.0f, -1.0f, 1.0f),
+                clamp_f32(food_grad.y * 2.0f, -1.0f, 1.0f),
+                threat_dir.x * threat_urgency,
+                threat_dir.y * threat_urgency,
+                clamp_f32(eid_world_sample_pheromone(&sim->world, px, py), 0.0f, 1.0f),
+                clamp_f32(eid_world_sample_toxicity(&sim->world, px, py), 0.0f, 1.0f)
+            };
+            float nn_out[EID_NN_OUTPUTS];
+            eid_nn_forward_recurrent(&org->brains[i], nn_in, org->nn_hidden[i], nn_out);
+            float mag = sqrtf(nn_out[0] * nn_out[0] + nn_out[1] * nn_out[1]);
+            if (mag > 1e-4f) {
+                dir_x = nn_out[0] / mag;
+                dir_y = nn_out[1] / mag;
+            }
+            target_speed = max_speed * (0.25f + 0.75f * (0.5f + 0.5f * nn_out[2]));
+            if (best_prey != EIDOLON_INVALID_INDEX && my_pref >= 0.50f) {
+                sim->hunt_target[i] = best_prey;
+            }
+            org->behaviour[i] = (uint8_t)((best_prey != EIDOLON_INVALID_INDEX) ? EID_EXT_HUNT : EID_EXT_FORAGE);
+        } else {
+            eid_utility_inputs_t ui;
+            ui.hunger = 1.0f - e_norm;
+            ui.food_grad_mag = clamp_f32(food_grad_mag, 0.0f, 1.0f);
+            ui.threat_urgency = threat_urgency;
+            ui.prey_opportunity = prey_opp;
+            ui.signal_strength = clamp_f32(pher_grad_mag * 8.0f, 0.0f, 1.0f);
+            ui.ready_to_repro = (org->energy[i] >= org->genomes[i].genes[EID_GENE_REPRO_THRESHOLD] &&
+                                 org->growth_stage[i] >= 0.78f) ? 1.0f : 0.0f;
+
+            eid_utility_scores_t us;
+            eid_utility_evaluate(&org->genomes[i], &ui, &us);
+            org->behaviour[i] = (uint8_t)us.selected;
+
+            switch (us.selected) {
+                case EID_EXT_FLEE:
+                    dir_x = threat_dir.x;
+                    dir_y = threat_dir.y;
                     target_speed = max_speed;
+                    break;
+                case EID_EXT_HUNT:
+                    if (best_prey != EIDOLON_INVALID_INDEX) {
+                        dir_x = prey_dir.x;
+                        dir_y = prey_dir.y;
+                        sim->hunt_target[i] = best_prey;
+                        target_speed = max_speed;
+                    }
+                    break;
+                case EID_EXT_FORAGE:
+                    if (food_grad_mag > 1e-4f) {
+                        dir_x = food_grad.x / food_grad_mag;
+                        dir_y = food_grad.y / food_grad_mag;
+                        target_speed = max_speed * 0.85f;
+                    }
+                    break;
+                case EID_EXT_FOLLOW_SIGNAL:
+                    if (pher_grad_mag > 1e-4f) {
+                        dir_x = pher_grad.x / pher_grad_mag;
+                        dir_y = pher_grad.y / pher_grad_mag;
+                        target_speed = max_speed * 0.80f;
+                    }
+                    break;
+                case EID_EXT_REST:
+                    target_speed = max_speed * 0.15f;
+                    break;
+                case EID_EXT_WANDER:
+                case EID_EXT_REPRODUCE:
+                default: {
+                    float ang = org->orientation[i] + deterministic_wander_jitter(ctx->tick, org->id[i]);
+                    dir_x = cosf(ang);
+                    dir_y = sinf(ang);
+                    target_speed = max_speed * 0.70f;
+                    break;
                 }
-                break;
-            case EID_EXT_FORAGE:
-                if (food_grad_mag > 1e-4f) {
-                    dir_x = food_grad.x / food_grad_mag;
-                    dir_y = food_grad.y / food_grad_mag;
-                    target_speed = max_speed * 0.85f;
-                }
-                break;
-            case EID_EXT_FOLLOW_SIGNAL:
-                if (pher_grad_mag > 1e-4f) {
-                    dir_x = pher_grad.x / pher_grad_mag;
-                    dir_y = pher_grad.y / pher_grad_mag;
-                    target_speed = max_speed * 0.80f;
-                }
-                break;
-            case EID_EXT_REST:
-                target_speed = max_speed * 0.15f;
-                break;
-            case EID_EXT_WANDER:
-            case EID_EXT_REPRODUCE:
-            default: {
-                float ang = org->orientation[i] + deterministic_wander_jitter(ctx->tick, org->id[i]);
-                dir_x = cosf(ang);
-                dir_y = sinf(ang);
-                target_speed = max_speed * 0.70f;
-                break;
             }
         }
 
@@ -499,7 +617,6 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
         eid_vec2_t vel = eid_vec2_make(vx, vy);
         eid_world_apply_boundary(&sim->world, &pos, &vel);
 
-        /* Write to double-buffered scratch arrays so parallel readers see consistent pos_x/y. */
         sim->next_pos_x[i] = pos.x;
         sim->next_pos_y[i] = pos.y;
         sim->next_vel_x[i] = vel.x;
@@ -538,15 +655,26 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
         float vy = org->vel_y[i];
         float speed = sqrtf(vx * vx + vy * vy);
         float food_pref = org->genomes[i].genes[EID_GENE_FOOD_PREFERENCE];
+        float detrit = org->genomes[i].genes[EID_GENE_DETRITIVORY];
 
-        /* 1. Grazing consumption (carnivores graze much less efficiently). */
-        float graze_eff = 1.0f - 0.65f * food_pref;
-        float requested = m->consumption_rate * size * graze_eff * dt;
-        float consumed = eid_world_consume_nutrient(&sim->world, org->pos_x[i], org->pos_y[i], requested);
-        float energy_gain = consumed * m->nutrient_energy_gain;
-        org->lifetime_food[i] += consumed;
+        /* 1. Strict Trophic Grazing: carnivores (food_pref >= 0.65) cannot digest plants! */
+        float graze_eff = (food_pref >= 0.65f) ? 0.0f : clamp_f32(1.0f - (food_pref / 0.65f), 0.0f, 1.0f);
+        if (graze_eff > 0.0f) {
+            float requested = m->consumption_rate * size * graze_eff * dt;
+            float consumed = eid_world_consume_nutrient(&sim->world, org->pos_x[i], org->pos_y[i], requested);
+            org->gut_food[i] += consumed;
+            org->lifetime_food[i] += consumed;
+        }
 
-        /* 2. Predation attempt when hunting and within contact range. */
+        /* 2. Detritivory: scavengers feed on decaying carrion! */
+        if (detrit >= 0.30f) {
+            float req_c = m->consumption_rate * size * detrit * 1.35f * dt;
+            float taken_c = eid_world_consume_carrion(&sim->world, org->pos_x[i], org->pos_y[i], req_c);
+            org->gut_food[i] += taken_c * 1.25f;
+            org->lifetime_food[i] += taken_c;
+        }
+
+        /* 3. Predation attempt when hunting and within contact range. */
         if (predation_on && sim->hunt_target[i] != EIDOLON_INVALID_INDEX) {
             uint32_t target = sim->hunt_target[i];
             if (target < org->high_water && org->pool.alive[target]) {
@@ -565,7 +693,16 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
             }
         }
 
-        /* 3. Chemical pheromone signalling on foraging/fleeing. */
+        /* 4. Gut digestion -> assimilates biomass into usable ATP energy over time. */
+        float energy_gain = 0.0f;
+        if (org->gut_food[i] > 1e-5f) {
+            float max_digest = 2.8f * size * dt;
+            float digested = (org->gut_food[i] < max_digest) ? org->gut_food[i] : max_digest;
+            org->gut_food[i] -= digested;
+            energy_gain = digested * m->nutrient_energy_gain;
+        }
+
+        /* 5. Chemical pheromone signalling */
         if (pheromones_on &&
             (org->behaviour[i] == (uint8_t)EID_EXT_FORAGE ||
              org->behaviour[i] == (uint8_t)EID_EXT_FLEE)) {
@@ -573,29 +710,106 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
             eid_world_deposit_pheromone(&sim->world, org->pos_x[i], org->pos_y[i], sig);
         }
 
-        /* 4. Toxicity stress damage. */
+        /* 6. Environmental stress: toxicity + severe thermal stress */
         float local_tox = eid_world_sample_toxicity(&sim->world, org->pos_x[i], org->pos_y[i]);
         if (local_tox > 0.02f) {
             float resist = org->genomes[i].genes[EID_GENE_TOXICITY_RESISTANCE];
-            float dmg = local_tox * (1.0f - 0.85f * resist) * 0.45f * dt;
-            org->health[i] -= dmg;
-        } else if (org->health[i] < 1.0f) {
-            org->health[i] += 0.05f * dt;
-            if (org->health[i] > 1.0f) org->health[i] = 1.0f;
+            org->health[i] -= local_tox * (1.0f - 0.85f * resist) * 0.45f * dt;
         }
 
-        /* 5. Metabolic budget: basal + movement + sensing. */
+        float local_temp = eid_world_sample_temperature(&sim->world, org->pos_x[i], org->pos_y[i]);
+        float tpc = thermal_performance(
+            local_temp,
+            org->genomes[i].genes[EID_GENE_OPTIMAL_TEMP],
+            org->genomes[i].genes[EID_GENE_TEMP_TOLERANCE]
+        );
+        if (tpc < 0.30f) {
+            org->health[i] -= (0.30f - tpc) * 0.35f * dt;
+        } else if (local_tox <= 0.02f && !org->infected[i] && org->health[i] < 1.0f) {
+            org->health[i] = clamp_f32(org->health[i] + 0.05f * dt, 0.0f, 1.0f);
+        }
+
+        /* 7. Metabolic budget + Juvenile Ontogeny (growth) */
         float basal_cost = org->metabolic_rate[i] * dt;
         float move_cost = m->movement_coeff * powf(mass, m->mass_exponent) *
                           powf(speed, m->speed_exponent) * dt;
         float sense_cost = m->sensory_coeff * org->sensory_radius[i] * dt;
 
         float next_energy = org->energy[i] + energy_gain - (basal_cost + move_cost + sense_cost);
-        if (next_energy > org->max_energy[i]) {
-            next_energy = org->max_energy[i];
+
+        /* Juveniles invest surplus energy into growing toward adult body_size! */
+        if (org->growth_stage[i] < 1.0f && next_energy > org->max_energy[i] * 0.40f) {
+            float g_rate = org->genomes[i].genes[EID_GENE_GROWTH_RATE];
+            float dg = g_rate * 0.08f * dt;
+            float grow_cost = dg * 35.0f;
+            if (next_energy > grow_cost + 10.0f) {
+                next_energy -= grow_cost;
+                org->growth_stage[i] = clamp_f32(org->growth_stage[i] + dg, 0.35f, 1.0f);
+                eid_organism_refresh_physiology(org, i);
+            }
         }
+
+        if (next_energy > org->max_energy[i]) next_energy = org->max_energy[i];
         org->energy[i] = next_energy;
         org->age[i] += dt;
+        if (org->repro_cooldown[i] > 0.0f) {
+            org->repro_cooldown[i] -= dt;
+            if (org->repro_cooldown[i] < 0.0f) org->repro_cooldown[i] = 0.0f;
+        }
+    }
+}
+
+/**
+ * Red Queen Pathogen Dynamics (Kill-the-Winner):
+ * Genotype-specific pathogens spread through dense clusters of similar immunity_locus,
+ * preventing any single monoculture from dominating the ecosystem.
+ */
+static void phase_pathogens(eid_simulation_t* sim, float dt) {
+    if (!sim->config.pathogens_enabled) return;
+    eid_organism_store_t* org = &sim->organisms;
+    if (org->pool.alive_count < 40U) return;
+
+    /* Periodic sporadic pathogen emergence targeting a random living host's genotype */
+    if ((sim->timestep.tick % 80ULL) == 40ULL && org->pool.alive_count > 80U) {
+        uint32_t probe = eid_rng_bounded_u32(&sim->rng.events, org->high_water);
+        if (org->pool.alive[probe] && !org->infected[probe]) {
+            org->infected[probe] = 1U;
+            org->pathogen_antigen[probe] = org->genomes[probe].genes[EID_GENE_IMMUNITY_LOCUS];
+            org->infection_timer[probe] = 14.0f;
+        }
+    }
+
+    uint32_t neighbours[12];
+    for (uint32_t i = 0; i < org->high_water; ++i) {
+        if (!org->pool.alive[i] || !org->infected[i]) continue;
+
+        float antigen = org->pathogen_antigen[i];
+        org->health[i] -= 0.055f * dt;
+        org->energy[i] -= 0.90f * dt;
+        org->infection_timer[i] -= dt;
+
+        /* Transmit to genetically susceptible nearby hosts */
+        uint32_t n_found = eid_spatial_grid_query_radius(
+            &sim->spatial_grid, &sim->world, org,
+            org->pos_x[i], org->pos_y[i], 14.0f, i, neighbours, 12U
+        );
+        for (uint32_t k = 0; k < n_found; ++k) {
+            uint32_t j = neighbours[k];
+            if (org->infected[j]) continue;
+            float host_mhc = org->genomes[j].genes[EID_GENE_IMMUNITY_LOCUS];
+            float mem_diff = fabsf(org->immune_memory[j] - antigen);
+            if (org->immune_memory[j] >= 0.0f && mem_diff < 0.16f) continue; /* Acquired immunity */
+            if (fabsf(host_mhc - antigen) < 0.22f && eid_rng_float01(&sim->rng.events) < 0.20f * dt) {
+                org->infected[j] = 1U;
+                org->pathogen_antigen[j] = antigen;
+                org->infection_timer[j] = 14.0f;
+            }
+        }
+
+        if (org->infection_timer[i] <= 0.0f) {
+            org->infected[i] = 0U;
+            org->immune_memory[i] = antigen;
+        }
     }
 }
 
@@ -607,7 +821,11 @@ static uint32_t phase_reproduction(eid_simulation_t* sim) {
     for (uint32_t i = 0; i < limit; ++i) {
         if (!org->pool.alive[i]) continue;
         float threshold = org->genomes[i].genes[EID_GENE_REPRO_THRESHOLD];
-        if (org->energy[i] >= threshold && org->age[i] >= 2.0f && org->health[i] > 0.35f) {
+        if (org->energy[i] >= threshold &&
+            org->growth_stage[i] >= 0.78f &&
+            org->repro_cooldown[i] <= 0.0f &&
+            org->age[i] >= 2.0f &&
+            org->health[i] > 0.35f) {
             if (queue_len < sim->repro_queue_capacity) {
                 sim->repro_queue[queue_len++] = i;
             }
@@ -616,6 +834,8 @@ static uint32_t phase_reproduction(eid_simulation_t* sim) {
 
     uint32_t births = 0U;
     float cost_frac = sim->config.metabolism.repro_energy_cost;
+    float compat_thresh = sim->config.speciation_threshold;
+    uint32_t mates[16];
 
     for (uint32_t q = 0; q < queue_len; ++q) {
         if (org->pool.alive_count >= org->capacity) break;
@@ -624,22 +844,94 @@ static uint32_t phase_reproduction(eid_simulation_t* sim) {
 
         float parent_e = org->energy[pi];
         float threshold = org->genomes[pi].genes[EID_GENE_REPRO_THRESHOLD];
-        if (parent_e < threshold) continue;
+        if (parent_e < threshold || org->repro_cooldown[pi] > 0.0f) continue;
 
-        float usable = parent_e * (1.0f - cost_frac);
-        float child_e = usable * 0.5f;
-        org->energy[pi] = usable - child_e;
-        org->offspring_count[pi] += 1U;
-        org->behaviour[pi] = (uint8_t)EID_EXT_REPRODUCE;
-
-        eid_genome_t child_genome = org->genomes[pi];
-        if (sim->config.mutation_enabled) {
-            uint32_t muts = eid_genome_mutate(&child_genome, &sim->config.mutation, &sim->rng.mutation);
-            sim->stats.total_mutations += (uint64_t)muts;
+        /* Attempt biological sexual reproduction with a genetically compatible nearby mate! */
+        uint32_t mate_idx = EIDOLON_INVALID_INDEX;
+        if (sim->config.sexual_reproduction) {
+            uint32_t n_m = eid_spatial_grid_query_radius(
+                &sim->spatial_grid, &sim->world, org,
+                org->pos_x[pi], org->pos_y[pi], org->sensory_radius[pi] * 0.75f,
+                pi, mates, 16U
+            );
+            for (uint32_t k = 0; k < n_m; ++k) {
+                uint32_t mi = mates[k];
+                if (org->growth_stage[mi] >= 0.78f &&
+                    org->energy[mi] >= org->genomes[mi].genes[EID_GENE_REPRO_THRESHOLD] * 0.65f &&
+                    org->repro_cooldown[mi] <= 0.0f &&
+                    eid_genome_distance(&org->genomes[pi], &org->genomes[mi]) <= compat_thresh) {
+                    mate_idx = mi;
+                    break;
+                }
+            }
+            /* If no compatible mate is nearby, allow facultative asexual fallback only at surplus energy. */
+            if (mate_idx == EIDOLON_INVALID_INDEX && parent_e < threshold * 1.15f) {
+                continue;
+            }
         }
 
+        eid_diploid_genome_t child_dip;
+        eid_genome_t child_pheno;
+        eid_neural_net_t child_brain;
+        uint32_t muts = 0U;
+        float child_e = 0.0f;
+        uint64_t parent_b_id = 0ULL;
+        uint32_t child_gen = org->generation[pi] + 1U;
+
+        if (mate_idx != EIDOLON_INVALID_INDEX) {
+            /* Sexual diploid reproduction! */
+            float contrib_a = parent_e * 0.35f;
+            float contrib_b = org->energy[mate_idx] * 0.30f;
+            org->energy[pi] -= contrib_a;
+            org->energy[mate_idx] -= contrib_b;
+            org->offspring_count[pi] += 1U;
+            org->offspring_count[mate_idx] += 1U;
+            org->repro_cooldown[pi] = 3.0f;
+            org->repro_cooldown[mate_idx] = 3.0f;
+            child_e = (contrib_a + contrib_b) * (1.0f - cost_frac);
+            parent_b_id = org->id[mate_idx];
+            if (org->generation[mate_idx] + 1U > child_gen) {
+                child_gen = org->generation[mate_idx] + 1U;
+            }
+
+            muts = eid_diploid_reproduce(
+                &org->diploids[pi], &org->diploids[mate_idx],
+                &child_dip, &sim->config.mutation,
+                sim->config.mutation_enabled, &sim->rng.mutation
+            );
+            eid_diploid_express(&child_dip, &child_pheno);
+
+            eid_nn_crossover(&org->brains[pi], &org->brains[mate_idx], &child_brain, &sim->rng.mutation);
+            if (sim->config.mutation_enabled) {
+                eid_nn_mutate(&child_brain, 0.08f, 0.12f, &sim->rng.mutation);
+            }
+            sim->stats.sexual_births += 1ULL;
+        } else {
+            /* Asexual / facultative parthenogenesis */
+            float usable = parent_e * (1.0f - cost_frac);
+            child_e = usable * 0.48f;
+            org->energy[pi] = usable - child_e;
+            org->offspring_count[pi] += 1U;
+            org->repro_cooldown[pi] = 3.5f;
+
+            child_dip = org->diploids[pi];
+            if (sim->config.mutation_enabled) {
+                muts += eid_genome_mutate(&child_dip.allele_a, &sim->config.mutation, &sim->rng.mutation);
+                muts += eid_genome_mutate(&child_dip.allele_b, &sim->config.mutation, &sim->rng.mutation);
+            }
+            eid_diploid_express(&child_dip, &child_pheno);
+
+            child_brain = org->brains[pi];
+            if (sim->config.mutation_enabled) {
+                eid_nn_mutate(&child_brain, 0.08f, 0.12f, &sim->rng.mutation);
+            }
+        }
+
+        sim->stats.total_mutations += (uint64_t)muts;
+        org->behaviour[pi] = (uint8_t)EID_EXT_REPRODUCE;
+
         uint32_t child_species = eid_species_classify(
-            &sim->species, &child_genome, org->species_id[pi], sim->timestep.tick
+            &sim->species, &child_pheno, org->species_id[pi], sim->timestep.tick
         );
 
         float angle = eid_rng_range_f32(&sim->rng.reproduction, 0.0f, EID_TWO_PI);
@@ -649,20 +941,25 @@ static uint32_t phase_reproduction(eid_simulation_t* sim) {
             org->pos_y[pi] + sinf(angle) * offset
         );
         eid_vec2_t child_vel = eid_vec2_make(
-            cosf(angle) * child_genome.genes[EID_GENE_MAX_SPEED] * 0.3f,
-            sinf(angle) * child_genome.genes[EID_GENE_MAX_SPEED] * 0.3f
+            cosf(angle) * child_pheno.genes[EID_GENE_MAX_SPEED] * 0.3f,
+            sinf(angle) * child_pheno.genes[EID_GENE_MAX_SPEED] * 0.3f
         );
         eid_world_apply_boundary(&sim->world, &child_pos, &child_vel);
 
         eid_spawn_params_t sp;
+        memset(&sp, 0, sizeof(sp));
         sp.parent_id = org->id[pi];
+        sp.parent_b_id = parent_b_id;
         sp.species_id = child_species;
-        sp.generation = org->generation[pi] + 1U;
+        sp.generation = child_gen;
         sp.birth_tick = sim->timestep.tick;
         sp.position = child_pos;
         sp.velocity = child_vel;
         sp.initial_energy = child_e;
-        sp.genome = &child_genome;
+        sp.initial_growth = 0.45f; /* Born as a juvenile! */
+        sp.genome = &child_pheno;
+        sp.diploid = &child_dip;
+        sp.brain = &child_brain;
 
         eid_handle_t ch = eid_organism_spawn(org, &sp);
         if (ch.index != EIDOLON_INVALID_INDEX) {
@@ -686,13 +983,14 @@ static uint32_t phase_deaths_and_recycling(eid_simulation_t* sim) {
         if (!org->pool.alive[i]) continue;
 
         bool starved = (org->energy[i] <= 0.0f);
-        bool poisoned = (org->health[i] <= 0.0f);
+        bool health_dead = (org->health[i] <= 0.0f);
         bool too_old = (org->age[i] >= org->genomes[i].genes[EID_GENE_LIFESPAN]);
 
-        if (!starved && !poisoned && !too_old) continue;
+        if (!starved && !health_dead && !too_old) continue;
 
-        if (poisoned) {
-            sim->stats.deaths_toxicity += 1ULL;
+        if (health_dead) {
+            if (org->infected[i]) sim->stats.deaths_disease += 1ULL;
+            else sim->stats.deaths_toxicity += 1ULL;
         } else if (starved) {
             sim->stats.deaths_starvation += 1ULL;
         } else {
@@ -702,8 +1000,10 @@ static uint32_t phase_deaths_and_recycling(eid_simulation_t* sim) {
         if (sim->config.recycling_enabled) {
             float biomass = org->mass[i] * 2.5f;
             float remaining_e = (org->energy[i] > 0.0f) ? org->energy[i] : 0.0f;
-            float recycled_nutrients = (biomass + remaining_e * inv_gain) * recycle;
-            eid_world_deposit_nutrient(&sim->world, org->pos_x[i], org->pos_y[i], recycled_nutrients);
+            float recycled = (biomass + remaining_e * inv_gain) * recycle;
+            /* Dead organisms leave carrion for scavengers + immediate mineral pulse */
+            eid_world_deposit_carrion(&sim->world, org->pos_x[i], org->pos_y[i], recycled * 0.70f);
+            eid_world_deposit_nutrient(&sim->world, org->pos_x[i], org->pos_y[i], recycled * 0.30f);
         }
 
         eid_handle_t h;
@@ -723,7 +1023,12 @@ void eid_simulation_step(eid_simulation_t* sim) {
 
     float dt = (float)sim->timestep.fixed_dt;
 
-    /* 1. Environmental fields (nutrients + toxicity + pheromones). */
+    /* 0. Update planetary day/night & seasonal climate */
+    if (sim->config.seasons_enabled) {
+        eid_world_update_climate(&sim->world, sim->timestep.elapsed_time);
+    }
+
+    /* 1. Environmental fields (nutrients + toxicity + pheromones + carrion mineralization). */
     eid_world_diffuse_nutrients(&sim->world, dt);
     eid_world_regenerate_nutrients(&sim->world, dt);
     eid_world_update_secondary_fields(&sim->world, dt);
@@ -731,7 +1036,7 @@ void eid_simulation_step(eid_simulation_t* sim) {
     /* 2. Rebuild spatial partitioning index for O(1) local neighbour queries. */
     eid_spatial_grid_rebuild(&sim->spatial_grid, &sim->organisms);
 
-    /* 3. Sensing, Utility AI, and movement integration (race-free parallelizable). */
+    /* 3. Sensing, Utility AI / Recurrent NN, and movement integration (race-free parallelizable). */
     sense_move_ctx_t ctx = {sim, dt, sim->timestep.tick};
     eid_thread_pool_parallel_for(
         sim->thread_pool,
@@ -742,16 +1047,19 @@ void eid_simulation_step(eid_simulation_t* sim) {
     );
     commit_movement(sim);
 
-    /* 4. Grazing, predation, pheromones, toxicity damage, and metabolism. */
+    /* 4. Grazing, detritivory, predation, gut digestion, pheromones, thermal/tox stress, growth. */
     phase_interact_and_metabolize(sim, dt);
 
-    /* 5. Reproduction, mutation, and emergent speciation. */
+    /* 5. Red Queen pathogen transmission & immunity. */
+    phase_pathogens(sim, dt);
+
+    /* 6. Sexual diploid reproduction, mutation, and emergent speciation. */
     sim->stats.ticks_births = phase_reproduction(sim);
 
-    /* 6. Ageing, mortality, and nutrient recycling. */
+    /* 7. Ageing, mortality, and carrion/nutrient recycling. */
     sim->stats.ticks_deaths = phase_deaths_and_recycling(sim);
 
-    /* 7. Commit tick & collect live analytics. */
+    /* 8. Commit tick & collect live analytics. */
     eid_timestep_commit_tick(&sim->timestep);
     collect_statistics(sim);
 }

@@ -5,9 +5,7 @@
 #include <string.h>
 
 void eid_camera_init(eid_camera_t* cam, float world_w, float world_h, float vp_w, float vp_h) {
-    if (!cam) {
-        return;
-    }
+    if (!cam) return;
     cam->center_x = world_w * 0.5f;
     cam->center_y = world_h * 0.5f;
     cam->viewport_w = (vp_w > 1.0f) ? vp_w : 1280.0f;
@@ -15,30 +13,21 @@ void eid_camera_init(eid_camera_t* cam, float world_w, float world_h, float vp_w
     float zx = cam->viewport_w / ((world_w > 1.0f) ? world_w : 1.0f);
     float zy = cam->viewport_h / ((world_h > 1.0f) ? world_h : 1.0f);
     cam->zoom = (zx < zy) ? zx : zy;
-    if (cam->zoom <= 0.0f) {
-        cam->zoom = 1.0f;
-    }
+    if (cam->zoom <= 0.0f) cam->zoom = 1.0f;
 }
 
 void eid_camera_pan(eid_camera_t* cam, float dx_world, float dy_world) {
-    if (!cam) {
-        return;
-    }
+    if (!cam) return;
     cam->center_x += dx_world;
     cam->center_y += dy_world;
 }
 
 void eid_camera_zoom_at(eid_camera_t* cam, float factor, float screen_x, float screen_y) {
-    if (!cam || factor <= 0.0f) {
-        return;
-    }
+    if (!cam || factor <= 0.0f) return;
     eid_vec2_t before = eid_camera_screen_to_world(cam, screen_x, screen_y);
     cam->zoom *= factor;
-    if (cam->zoom < 0.05f) {
-        cam->zoom = 0.05f;
-    } else if (cam->zoom > 64.0f) {
-        cam->zoom = 64.0f;
-    }
+    if (cam->zoom < 0.05f) cam->zoom = 0.05f;
+    else if (cam->zoom > 64.0f) cam->zoom = 64.0f;
     eid_vec2_t after = eid_camera_screen_to_world(cam, screen_x, screen_y);
     cam->center_x += before.x - after.x;
     cam->center_y += before.y - after.y;
@@ -57,28 +46,21 @@ eid_vec2_t eid_camera_world_to_screen(const eid_camera_t* cam, float world_x, fl
 }
 
 eid_status_t eid_render_snapshot_init(eid_render_snapshot_t* snap, uint32_t capacity) {
-    if (!snap || capacity == 0U) {
-        return EID_ERR_INVALID_ARG;
-    }
+    if (!snap || capacity == 0U) return EID_ERR_INVALID_ARG;
     memset(snap, 0, sizeof(*snap));
     snap->instances = (eid_organism_instance_t*)calloc(capacity, sizeof(eid_organism_instance_t));
-    if (!snap->instances) {
-        return EID_ERR_OUT_OF_MEMORY;
-    }
+    if (!snap->instances) return EID_ERR_OUT_OF_MEMORY;
     snap->capacity = capacity;
     return EID_OK;
 }
 
 void eid_render_snapshot_destroy(eid_render_snapshot_t* snap) {
-    if (!snap) {
-        return;
-    }
+    if (!snap) return;
     free(snap->instances);
     memset(snap, 0, sizeof(*snap));
 }
 
 static float species_to_hue(uint32_t species_id) {
-    /* Golden-ratio modular hash gives well-separated hues for sequential species IDs. */
     float x = (float)(species_id * 2654435761U) * (1.0f / 4294967296.0f);
     return x - floorf(x);
 }
@@ -89,14 +71,10 @@ uint32_t eid_render_snapshot_build(
     uint64_t tick,
     eid_vis_mode_t vis_mode
 ) {
-    if (!snap || !snap->instances || !store) {
-        return 0U;
-    }
+    if (!snap || !snap->instances || !store) return 0U;
     uint32_t out = 0U;
     for (uint32_t i = 0; i < store->high_water && out < snap->capacity; ++i) {
-        if (!store->pool.alive[i]) {
-            continue;
-        }
+        if (!store->pool.alive[i]) continue;
         float max_e = (store->max_energy[i] > 1e-4f) ? store->max_energy[i] : 1.0f;
         float e_norm = store->energy[i] / max_e;
         if (e_norm < 0.0f) e_norm = 0.0f;
@@ -113,6 +91,8 @@ uint32_t eid_render_snapshot_build(
         inst->species_hue = species_to_hue(store->species_id[i]);
         inst->food_pref = store->genomes[i].genes[EID_GENE_FOOD_PREFERENCE];
         inst->behaviour = (float)store->behaviour[i];
+        inst->armor = store->genomes[i].genes[EID_GENE_ARMOR];
+        inst->infected = store->infected[i] ? 1.0f : 0.0f;
     }
     snap->count = out;
     snap->tick = tick;
@@ -127,14 +107,10 @@ eid_handle_t eid_pick_organism(
     float pick_radius
 ) {
     eid_handle_t best = eid_handle_invalid();
-    if (!store || pick_radius <= 0.0f) {
-        return best;
-    }
+    if (!store || pick_radius <= 0.0f) return best;
     float best_d2 = pick_radius * pick_radius;
     for (uint32_t i = 0; i < store->high_water; ++i) {
-        if (!store->pool.alive[i]) {
-            continue;
-        }
+        if (!store->pool.alive[i]) continue;
         float dx = store->pos_x[i] - world_x;
         float dy = store->pos_y[i] - world_y;
         float d2 = dx * dx + dy * dy;

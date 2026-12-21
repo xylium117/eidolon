@@ -25,8 +25,7 @@ typedef enum eid_vis_mode {
 } eid_vis_mode_t;
 
 /**
- * Tightly packed per-instance GPU vertex attribute struct matching
- * shaders/organism/organism.vert layout locations 1..8.
+ * Tightly packed per-instance GPU vertex attribute struct for anatomical SDF rendering.
  */
 typedef struct eid_organism_instance {
     float pos_x;
@@ -39,6 +38,8 @@ typedef struct eid_organism_instance {
     float species_hue;
     float food_pref;
     float behaviour;
+    float armor;
+    float infected;
 } eid_organism_instance_t;
 
 typedef struct eid_camera {
@@ -72,10 +73,6 @@ uint32_t eid_render_snapshot_build(
     eid_vis_mode_t vis_mode
 );
 
-/**
- * Picks the nearest organism within `pick_radius` of world coordinates.
- * Returns invalid handle if none found.
- */
 eid_handle_t eid_pick_organism(
     const eid_organism_store_t* store,
     float world_x,

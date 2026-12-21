@@ -25,8 +25,8 @@ typedef struct eid_metabolism_config {
     float speed_exponent;       /* beta */
     float sensory_coeff;        /* Metabolic cost per unit sensory radius per second */
     float consumption_rate;     /* Base food intake rate per unit body size per second */
-    float nutrient_energy_gain; /* Energy gained per unit consumed nutrient */
-    float recycle_fraction;     /* Fraction of remaining mass/energy returned on death */
+    float nutrient_energy_gain; /* Energy gained per unit digested nutrient */
+    float recycle_fraction;     /* Fraction of dead biomass deposited as carrion/nutrients */
     float repro_energy_cost;    /* Overhead energy fraction lost during reproduction */
 } eid_metabolism_config_t;
 
@@ -40,9 +40,13 @@ typedef struct eid_sim_config {
     bool recycling_enabled;
     bool predation_enabled;
     bool pheromones_enabled;
-    float initial_predator_fraction; /* Fraction of initial population seeded as carnivores */
-    float speciation_threshold;      /* Genetic distance threshold for new species */
-    uint32_t worker_threads;         /* 0 or 1 = single-threaded deterministic; >1 = parallel */
+    bool sexual_reproduction;
+    bool pathogens_enabled;
+    bool seasons_enabled;
+    bool use_neural_brains;
+    float initial_predator_fraction;
+    float speciation_threshold;
+    uint32_t worker_threads;
     eid_world_config_t world;
     eid_mutation_params_t mutation;
     eid_metabolism_config_t metabolism;
@@ -53,19 +57,26 @@ typedef struct eid_sim_stats {
     uint32_t population;
     uint32_t herbivore_count;
     uint32_t predator_count;
+    uint32_t scavenger_count;
+    uint32_t infected_count;
     uint32_t active_species;
     uint32_t total_species;
     uint64_t total_births;
+    uint64_t sexual_births;
     uint64_t total_deaths;
     uint64_t deaths_starvation;
     uint64_t deaths_age;
     uint64_t deaths_predation;
     uint64_t deaths_toxicity;
+    uint64_t deaths_disease;
     uint64_t total_mutations;
     uint32_t ticks_births;
     uint32_t ticks_deaths;
     double total_organism_energy;
     double total_world_nutrients;
+    double total_world_carrion;
+    float current_light;
+    float seasonal_temp_offset;
     float mean_generation;
     float mean_age;
     float mean_speed;
@@ -89,7 +100,7 @@ typedef struct eid_simulation {
     eid_analytics_report_t analytics;
     eid_sim_stats_t stats;
 
-    /* Per-organism sensing/steering scratch buffers (zero per-tick heap alloc) */
+    /* Zero-allocation per-tick scratch buffers */
     uint32_t* hunt_target;
     float* next_pos_x;
     float* next_pos_y;
@@ -109,15 +120,19 @@ eid_status_t eid_sim_config_validate(const eid_sim_config_t* config);
 eid_status_t eid_simulation_init(eid_simulation_t* sim, const eid_sim_config_t* config);
 void eid_simulation_destroy(eid_simulation_t* sim);
 void eid_simulation_reset(eid_simulation_t* sim);
-
-/**
- * Dynamically adjusts worker thread count (1 = deterministic single-threaded).
- */
 void eid_simulation_set_threads(eid_simulation_t* sim, uint32_t num_threads);
 
 /**
- * Interactive spawn helper for GUI/experiments (predator=true seeds a carnivore genome).
+ * Interactive spawn helper:
+ *   guild 0 = herbivore, 1 = predator, 2 = scavenger/detritivore
  */
+eid_handle_t eid_simulation_spawn_guild(
+    eid_simulation_t* sim,
+    float x,
+    float y,
+    int guild
+);
+
 eid_handle_t eid_simulation_spawn_at(
     eid_simulation_t* sim,
     float x,
@@ -125,14 +140,7 @@ eid_handle_t eid_simulation_spawn_at(
     bool predator
 );
 
-/**
- * Advances the simulation by exactly one deterministic fixed timestep.
- */
 void eid_simulation_step(eid_simulation_t* sim);
-
-/**
- * Computes a canonical FNV-1a 64-bit hash over the full simulation state.
- */
 uint64_t eid_simulation_state_hash(const eid_simulation_t* sim);
 
 #ifdef __cplusplus

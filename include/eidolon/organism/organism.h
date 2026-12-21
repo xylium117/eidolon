@@ -2,6 +2,7 @@
 #define EIDOLON_ORGANISM_ORGANISM_H
 
 #include <stdint.h>
+#include "eidolon/behaviour/neural_network.h"
 #include "eidolon/core/entity.h"
 #include "eidolon/core/types.h"
 #include "eidolon/genetics/genome.h"
@@ -12,18 +13,19 @@ extern "C" {
 
 /**
  * Structure-of-Arrays (SoA) storage for autonomous organisms.
- * Eliminates per-organism heap allocations and improves cache locality
- * during phased simulation updates.
+ * Includes diploid genetics, ontogeny (juvenile->adult), digestion gut,
+ * Red Queen pathogen/immunity state, and recurrent neural network brains.
  */
 typedef struct eid_organism_store {
     uint32_t capacity;
-    uint32_t high_water; /* Exclusive upper bound of ever-activated indices */
+    uint32_t high_water;
     uint64_t next_id;
     eid_entity_pool_t pool;
 
     /* Identity & ancestry */
     uint64_t* id;
     uint64_t* parent_id;
+    uint64_t* parent_b_id; /* Second parent for sexual reproduction (0 if asexual) */
     uint32_t* species_id;
     uint32_t* generation;
     uint64_t* birth_tick;
@@ -35,37 +37,53 @@ typedef struct eid_organism_store {
     float* vel_y;
     float* orientation;
 
-    /* Physiology & metabolism */
+    /* Physiology, ontogeny & digestion */
     float* age;
     float* energy;
+    float* gut_food;        /* Undigested biomass queue */
     float* health;
-    float* body_size;
-    float* mass;
+    float* body_size;       /* Current size (grows from juvenile to adult) */
+    float* growth_stage;    /* [0.35, 1.0]; mature when >= 0.80 */
+    float* mass;            /* Includes armor mass penalty */
     float* max_energy;
     float* metabolic_rate;
     float* sensory_radius;
+    float* repro_cooldown;
     float* lifetime_food;
     uint32_t* offspring_count;
     uint8_t* behaviour;
+
+    /* Red Queen pathogen & immunity state */
+    uint8_t* infected;
+    float* pathogen_antigen; /* [0, 1] strain signature */
+    float* infection_timer;
+    float* immune_memory;    /* Learned resistance to last cleared strain */
 
     /* Sensing cache */
     float* sensed_food;
     float* sensed_grad_x;
     float* sensed_grad_y;
 
-    /* Genetics */
-    eid_genome_t* genomes;
+    /* Genetics & evolved recurrent brains */
+    eid_genome_t* genomes;             /* Expressed phenotype */
+    eid_diploid_genome_t* diploids;    /* Homologous allele pairs */
+    eid_neural_net_t* brains;          /* Evolved recurrent neural controller */
+    float (*nn_hidden)[EID_NN_HIDDEN]; /* Per-organism recurrent hidden state */
 } eid_organism_store_t;
 
 typedef struct eid_spawn_params {
     uint64_t parent_id;
+    uint64_t parent_b_id;
     uint32_t species_id;
     uint32_t generation;
     uint64_t birth_tick;
     eid_vec2_t position;
     eid_vec2_t velocity;
     float initial_energy;
+    float initial_growth; /* 0.0 => default (1.0 for gen 0, 0.45 for offspring) */
     const eid_genome_t* genome;
+    const eid_diploid_genome_t* diploid; /* Optional; if NULL, copied from genome */
+    const eid_neural_net_t* brain;       /* Optional; if NULL, zeroed/uninitialized */
 } eid_spawn_params_t;
 
 eid_status_t eid_organism_store_init(eid_organism_store_t* store, uint32_t capacity);
@@ -75,6 +93,11 @@ void eid_organism_store_reset(eid_organism_store_t* store);
 eid_handle_t eid_organism_spawn(eid_organism_store_t* store, const eid_spawn_params_t* params);
 bool eid_organism_kill(eid_organism_store_t* store, eid_handle_t handle);
 bool eid_organism_is_alive_index(const eid_organism_store_t* store, uint32_t index);
+
+/**
+ * Recomputes size, mass, max_energy, and basal metabolic rate from growth_stage & genome.
+ */
+void eid_organism_refresh_physiology(eid_organism_store_t* store, uint32_t index);
 
 uint64_t eid_organism_store_hash(const eid_organism_store_t* store, uint64_t hash);
 

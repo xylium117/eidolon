@@ -16,15 +16,20 @@ typedef struct eid_world_config {
     uint32_t grid_height;
     eid_boundary_mode_t boundary_mode;
     float diffusion_coeff;      /* D_N in dN/dt = D_N * laplacian(N) + R - C */
-    float regeneration_rate;    /* Base logistic/linear regen rate */
+    float regeneration_rate;    /* Base autotroph/nutrient photosynthetic growth rate */
     float max_cell_nutrient;    /* Carrying capacity per cell */
     float initial_density;      /* Mean initial nutrient fraction [0, 1] */
-    float temperature_base;     /* Ambient world temperature */
+    float temperature_base;     /* Ambient world temperature (deg C) */
     uint32_t cluster_count;     /* Number of Gaussian nutrient clusters */
     float toxicity_diffusion;   /* Diffusion coeff for toxicity field */
     float toxicity_decay;       /* Exponential decay rate per second */
     float pheromone_diffusion;  /* Diffusion coeff for chemical pheromone field */
     float pheromone_decay;      /* Exponential decay rate per second */
+    /* Biological Realism v2 climate & terrain */
+    float seasonal_amplitude;   /* Seasonal temperature swing (+/- deg C) */
+    float season_period_sec;    /* Full year length in simulation seconds */
+    float day_period_sec;       /* Full day-night cycle in simulation seconds */
+    float carrion_decay_rate;   /* Rate at which carrion mineralizes into nutrients */
 } eid_world_config_t;
 
 typedef struct eid_world {
@@ -32,13 +37,21 @@ typedef struct eid_world {
     uint32_t cell_count;
     float cell_width;
     float cell_height;
-    float* nutrients;           /* Primary food/nutrient field [0, max_cell_nutrient] */
+    float* nutrients;           /* Autotroph / plant biomass field [0, max_cell_nutrient] */
     float* nutrients_scratch;   /* Reusable double buffer for explicit diffusion */
-    float* temperature;         /* Spatial temperature field */
+    float* temperature;         /* Spatial base temperature field (deg C) */
     float* toxicity;            /* Environmental toxicity field [0, 1] */
     float* pheromone;           /* Chemical signalling pheromone field [0, 1] */
+    float* carrion;             /* Decaying carcass biomass field [0, max_cell_nutrient] */
+    float* elevation;           /* Procedural fBM terrain height [0, 1] (<0.22 = water, >0.82 = ridge) */
+    float* moisture;            /* Biome moisture [0, 1] driving photosynthesis */
+    float current_light;        /* Global photosynthetic sunlight [0.15, 1.0] (day/night + season) */
+    float seasonal_temp_offset; /* Current seasonal temperature delta (deg C) */
+    float season_phase;         /* [0, 1) position in year */
+    float day_phase;            /* [0, 1) position in day */
     uint32_t last_substeps;     /* Substeps used in last diffusion update */
     double total_nutrients;     /* Cached sum of nutrient field */
+    double total_carrion;       /* Cached sum of carrion field */
 } eid_world_t;
 
 eid_world_config_t eid_world_config_default(void);
@@ -56,22 +69,21 @@ float eid_world_sample_temperature(const eid_world_t* world, float x, float y);
 float eid_world_sample_toxicity(const eid_world_t* world, float x, float y);
 float eid_world_sample_pheromone(const eid_world_t* world, float x, float y);
 eid_vec2_t eid_world_pheromone_gradient(const eid_world_t* world, float x, float y);
+float eid_world_sample_carrion(const eid_world_t* world, float x, float y);
+eid_vec2_t eid_world_carrion_gradient(const eid_world_t* world, float x, float y);
+float eid_world_sample_elevation(const eid_world_t* world, float x, float y);
 
 float eid_world_consume_nutrient(eid_world_t* world, float x, float y, float requested);
+float eid_world_consume_carrion(eid_world_t* world, float x, float y, float requested);
 void eid_world_deposit_nutrient(eid_world_t* world, float x, float y, float amount);
+void eid_world_deposit_carrion(eid_world_t* world, float x, float y, float amount);
 void eid_world_deposit_toxicity(eid_world_t* world, float x, float y, float amount);
 void eid_world_deposit_pheromone(eid_world_t* world, float x, float y, float amount);
 
-/**
- * Interactive brush helpers for GUI painting (radius in world units).
- */
 void eid_world_paint_nutrient(eid_world_t* world, float x, float y, float radius, float amount);
 void eid_world_paint_toxicity(eid_world_t* world, float x, float y, float radius, float amount);
 
-/**
- * Runs explicit 2D 5-point diffusion with automatic substepping so that
- * 0 <= lambda <= 0.25 holds strictly for numerical stability.
- */
+void eid_world_update_climate(eid_world_t* world, double elapsed_time);
 void eid_world_diffuse_nutrients(eid_world_t* world, float dt);
 void eid_world_update_secondary_fields(eid_world_t* world, float dt);
 void eid_world_regenerate_nutrients(eid_world_t* world, float dt);

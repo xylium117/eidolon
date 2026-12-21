@@ -13,27 +13,13 @@ extern "C" {
 #define EID_NN_OUTPUTS 4
 
 /**
- * Lightweight fixed-topology feed-forward neural network (8 -> 6 -> 4).
- * Total parameters: 8*6 + 6 + 6*4 + 4 = 82 floats (328 bytes, L1-cache friendly).
- *
- * Inputs:
- *   0: energy_norm [0,1]
- *   1: food_here [0,1]
- *   2: food_grad_x [-1,1]
- *   3: food_grad_y [-1,1]
- *   4: threat_dx [-1,1]
- *   5: threat_dy [-1,1]
- *   6: pheromone_here [0,1]
- *   7: toxicity_here [0,1]
- *
- * Outputs (tanh in [-1,1]):
- *   0: steer_x
- *   1: steer_y
- *   2: thrust
- *   3: emit_signal
+ * Lightweight fixed-topology recurrent neural network (8 + 6 recurrent -> 6 -> 4).
+ * Total parameters: 8*6 + 6*6 + 6 + 6*4 + 4 = 118 floats (472 bytes).
+ * Supports both stateless feed-forward and recurrent working-memory inference.
  */
 typedef struct eid_neural_net {
     float w_ih[EID_NN_INPUTS * EID_NN_HIDDEN];
+    float w_hh[EID_NN_HIDDEN * EID_NN_HIDDEN];
     float b_h[EID_NN_HIDDEN];
     float w_ho[EID_NN_HIDDEN * EID_NN_OUTPUTS];
     float b_o[EID_NN_OUTPUTS];
@@ -41,9 +27,21 @@ typedef struct eid_neural_net {
 
 void eid_nn_init_random(eid_neural_net_t* nn, eid_rng_t* rng, float scale);
 void eid_nn_mutate(eid_neural_net_t* nn, float prob, float strength, eid_rng_t* rng);
+void eid_nn_crossover(
+    const eid_neural_net_t* a,
+    const eid_neural_net_t* b,
+    eid_neural_net_t* out,
+    eid_rng_t* rng
+);
 void eid_nn_forward(
     const eid_neural_net_t* nn,
     const float inputs[EID_NN_INPUTS],
+    float outputs[EID_NN_OUTPUTS]
+);
+void eid_nn_forward_recurrent(
+    const eid_neural_net_t* nn,
+    const float inputs[EID_NN_INPUTS],
+    float hidden_state[EID_NN_HIDDEN],
     float outputs[EID_NN_OUTPUTS]
 );
 

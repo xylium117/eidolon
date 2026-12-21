@@ -6,6 +6,8 @@
 
 #include "eidolon/core/hash.h"
 
+#define EID_WORLD_TWO_PI 6.28318530717958647692f
+
 static float clamp_f32(float v, float lo, float hi) {
     if (v < lo) return lo;
     if (v > hi) return hi;
@@ -31,6 +33,41 @@ static uint32_t clamp_i32(int32_t v, uint32_t max_exclusive) {
     return (uint32_t)v;
 }
 
+/* Deterministic 2D value noise + fBM for procedural planetary elevation & biomes. */
+static float hash2d_f32(int32_t ix, int32_t iy, uint32_t seed) {
+    uint32_t h = (uint32_t)(ix * 374761393 + iy * 668265263) ^ (seed * 1442695041U);
+    h = (h ^ (h >> 13U)) * 1274126177U;
+    h ^= h >> 16U;
+    return (float)(h & 0xFFFFFFU) * (1.0f / 16777216.0f);
+}
+
+static float smooth_noise2d(float x, float y, uint32_t seed) {
+    int32_t ix = (int32_t)floorf(x);
+    int32_t iy = (int32_t)floorf(y);
+    float fx = x - (float)ix;
+    float fy = y - (float)iy;
+    float ux = fx * fx * (3.0f - 2.0f * fx);
+    float uy = fy * fy * (3.0f - 2.0f * fy);
+
+    float a = hash2d_f32(ix, iy, seed);
+    float b = hash2d_f32(ix + 1, iy, seed);
+    float c = hash2d_f32(ix, iy + 1, seed);
+    float d = hash2d_f32(ix + 1, iy + 1, seed);
+    return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+}
+
+static float fbm2d(float x, float y, uint32_t seed) {
+    float val = 0.0f;
+    float amp = 0.5f;
+    float freq = 1.0f;
+    for (int oct = 0; oct < 4; ++oct) {
+        val += amp * smooth_noise2d(x * freq, y * freq, seed + (uint32_t)oct * 97U);
+        freq *= 2.02f;
+        amp *= 0.5f;
+    }
+    return clamp_f32(val, 0.0f, 1.0f);
+}
+
 eid_world_config_t eid_world_config_default(void) {
     eid_world_config_t cfg;
     cfg.width = 512.0f;
@@ -39,15 +76,19 @@ eid_world_config_t eid_world_config_default(void) {
     cfg.grid_height = 64U;
     cfg.boundary_mode = EID_BOUNDARY_TOROIDAL;
     cfg.diffusion_coeff = 2.0f;
-    cfg.regeneration_rate = 0.08f;
-    cfg.max_cell_nutrient = 20.0f;
-    cfg.initial_density = 0.45f;
+    cfg.regeneration_rate = 0.11f;
+    cfg.max_cell_nutrient = 22.0f;
+    cfg.initial_density = 0.50f;
     cfg.temperature_base = 20.0f;
-    cfg.cluster_count = 12U;
+    cfg.cluster_count = 14U;
     cfg.toxicity_diffusion = 1.2f;
     cfg.toxicity_decay = 0.025f;
     cfg.pheromone_diffusion = 3.5f;
     cfg.pheromone_decay = 0.18f;
+    cfg.seasonal_amplitude = 6.5f;
+    cfg.season_period_sec = 240.0f;
+    cfg.day_period_sec = 40.0f;
+    cfg.carrion_decay_rate = 0.06f;
     return cfg;
 }
 
@@ -56,17 +97,33 @@ static void populate_world_fields(eid_world_t* world, eid_rng_t* rng) {
     uint32_t gh = world->config.grid_height;
     float max_n = world->config.max_cell_nutrient;
     float base_n = max_n * clamp_f32(world->config.initial_density, 0.0f, 1.0f);
+    uint32_t terrain_seed = rng ? eid_rng_next_u32(rng) : 1337U;
+
+    world->current_light = 0.85f;
+    world->seasonal_temp_offset = 0.0f;
+    world->season_phase = 0.0f;
+    world->day_phase = 0.25f;
 
     for (uint32_t y = 0; y < gh; ++y) {
+        float ny = (gh > 1U) ? ((float)y / (float)gh) : 0.5f;
+        /* Equator-to-pole latitude gradient (warm center, cool poles). */
+        float lat_temp = (1.0f - 2.0f * fabsf(ny - 0.5f)) * 22.0f - 11.0f;
         for (uint32_t x = 0; x < gw; ++x) {
+            float nx = (gw > 1U) ? ((float)x / (float)gw) : 0.5f;
             uint32_t idx = y * gw + x;
+            float elev = fbm2d(nx * 4.5f, ny * 4.5f, terrain_seed);
+            float moist = fbm2d(nx * 3.5f + 11.3f, ny * 3.5f + 7.1f, terrain_seed ^ 0x5A5AU);
+
+            world->elevation[idx] = elev;
+            world->moisture[idx] = moist;
+            /* Higher altitude is cooler; lower valleys/water are warmer. */
+            world->temperature[idx] = world->config.temperature_base + lat_temp - (elev - 0.5f) * 14.0f;
             float noise = rng ? eid_rng_range_f32(rng, 0.4f, 1.1f) : 1.0f;
-            world->nutrients[idx] = clamp_f32(base_n * 0.5f * noise, 0.0f, max_n);
-            float lat = (gh > 1U) ? ((float)y / (float)(gh - 1U)) : 0.5f;
-            float temp_offset = (lat - 0.5f) * 16.0f;
-            world->temperature[idx] = world->config.temperature_base + temp_offset;
+            float fertility = 0.35f + 0.65f * moist;
+            world->nutrients[idx] = clamp_f32(base_n * 0.5f * fertility * noise, 0.0f, max_n);
             world->toxicity[idx] = 0.0f;
             world->pheromone[idx] = 0.0f;
+            world->carrion[idx] = 0.0f;
         }
     }
 
@@ -74,11 +131,7 @@ static void populate_world_fields(eid_world_t* world, eid_rng_t* rng) {
         for (uint32_t c = 0; c < world->config.cluster_count; ++c) {
             float cx = eid_rng_range_f32(rng, 0.0f, world->config.width);
             float cy = eid_rng_range_f32(rng, 0.0f, world->config.height);
-            float radius = eid_rng_range_f32(
-                rng,
-                world->cell_width * 2.5f,
-                world->cell_width * 8.0f
-            );
+            float radius = eid_rng_range_f32(rng, world->cell_width * 2.5f, world->cell_width * 8.0f);
             float inv_two_sigma2 = 1.0f / (2.0f * radius * radius);
             float peak = max_n * eid_rng_range_f32(rng, 0.4f, 0.9f);
 
@@ -95,7 +148,6 @@ static void populate_world_fields(eid_world_t* world, eid_rng_t* rng) {
             }
         }
 
-        /* Seed 2 subtle environmental toxicity pockets for niche adaptation. */
         for (uint32_t t = 0; t < 2U; ++t) {
             float tx = eid_rng_range_f32(rng, 0.0f, world->config.width);
             float ty = eid_rng_range_f32(rng, 0.0f, world->config.height);
@@ -107,9 +159,7 @@ static void populate_world_fields(eid_world_t* world, eid_rng_t* rng) {
 }
 
 eid_status_t eid_world_init(eid_world_t* world, const eid_world_config_t* config, eid_rng_t* rng) {
-    if (!world || !config) {
-        return EID_ERR_INVALID_ARG;
-    }
+    if (!world || !config) return EID_ERR_INVALID_ARG;
     if (config->width <= 0.0f || config->height <= 0.0f ||
         config->grid_width == 0U || config->grid_height == 0U ||
         config->max_cell_nutrient < 0.0f || config->diffusion_coeff < 0.0f ||
@@ -132,8 +182,12 @@ eid_status_t eid_world_init(eid_world_t* world, const eid_world_config_t* config
     world->temperature = (float*)calloc(world->cell_count, sizeof(float));
     world->toxicity = (float*)calloc(world->cell_count, sizeof(float));
     world->pheromone = (float*)calloc(world->cell_count, sizeof(float));
+    world->carrion = (float*)calloc(world->cell_count, sizeof(float));
+    world->elevation = (float*)calloc(world->cell_count, sizeof(float));
+    world->moisture = (float*)calloc(world->cell_count, sizeof(float));
     if (!world->nutrients || !world->nutrients_scratch || !world->temperature ||
-        !world->toxicity || !world->pheromone) {
+        !world->toxicity || !world->pheromone || !world->carrion ||
+        !world->elevation || !world->moisture) {
         eid_world_destroy(world);
         return EID_ERR_OUT_OF_MEMORY;
     }
@@ -149,6 +203,9 @@ void eid_world_destroy(eid_world_t* world) {
     free(world->temperature);
     free(world->toxicity);
     free(world->pheromone);
+    free(world->carrion);
+    free(world->elevation);
+    free(world->moisture);
     memset(world, 0, sizeof(*world));
 }
 
@@ -241,10 +298,6 @@ uint32_t eid_world_cell_index(const eid_world_t* world, float x, float y) {
     return cell_index_coords(world, gx, gy);
 }
 
-float eid_world_sample_nutrient(const eid_world_t* world, float x, float y) {
-    return world->nutrients[eid_world_cell_index(world, x, y)];
-}
-
 static eid_vec2_t sample_field_gradient(const eid_world_t* world, const float* field, float x, float y) {
     int32_t gx = (int32_t)floorf(x / world->cell_width);
     int32_t gy = (int32_t)floorf(y / world->cell_height);
@@ -256,12 +309,16 @@ static eid_vec2_t sample_field_gradient(const eid_world_t* world, const float* f
                          (u - d) / (2.0f * world->cell_height));
 }
 
+float eid_world_sample_nutrient(const eid_world_t* world, float x, float y) {
+    return world->nutrients[eid_world_cell_index(world, x, y)];
+}
+
 eid_vec2_t eid_world_nutrient_gradient(const eid_world_t* world, float x, float y) {
     return sample_field_gradient(world, world->nutrients, x, y);
 }
 
 float eid_world_sample_temperature(const eid_world_t* world, float x, float y) {
-    return world->temperature[eid_world_cell_index(world, x, y)];
+    return world->temperature[eid_world_cell_index(world, x, y)] + world->seasonal_temp_offset;
 }
 
 float eid_world_sample_toxicity(const eid_world_t* world, float x, float y) {
@@ -274,6 +331,18 @@ float eid_world_sample_pheromone(const eid_world_t* world, float x, float y) {
 
 eid_vec2_t eid_world_pheromone_gradient(const eid_world_t* world, float x, float y) {
     return sample_field_gradient(world, world->pheromone, x, y);
+}
+
+float eid_world_sample_carrion(const eid_world_t* world, float x, float y) {
+    return world->carrion[eid_world_cell_index(world, x, y)];
+}
+
+eid_vec2_t eid_world_carrion_gradient(const eid_world_t* world, float x, float y) {
+    return sample_field_gradient(world, world->carrion, x, y);
+}
+
+float eid_world_sample_elevation(const eid_world_t* world, float x, float y) {
+    return world->elevation[eid_world_cell_index(world, x, y)];
 }
 
 float eid_world_consume_nutrient(eid_world_t* world, float x, float y, float requested) {
@@ -289,6 +358,19 @@ float eid_world_consume_nutrient(eid_world_t* world, float x, float y, float req
     return taken;
 }
 
+float eid_world_consume_carrion(eid_world_t* world, float x, float y, float requested) {
+    if (requested <= 0.0f) return 0.0f;
+    uint32_t idx = eid_world_cell_index(world, x, y);
+    float available = world->carrion[idx];
+    float taken = (requested < available) ? requested : available;
+    if (taken < 0.0f) taken = 0.0f;
+    world->carrion[idx] = available - taken;
+    if (world->carrion[idx] < 0.0f) world->carrion[idx] = 0.0f;
+    world->total_carrion -= (double)taken;
+    if (world->total_carrion < 0.0) world->total_carrion = 0.0;
+    return taken;
+}
+
 void eid_world_deposit_nutrient(eid_world_t* world, float x, float y, float amount) {
     if (amount <= 0.0f) return;
     uint32_t idx = eid_world_cell_index(world, x, y);
@@ -296,6 +378,15 @@ void eid_world_deposit_nutrient(eid_world_t* world, float x, float y, float amou
     float next = clamp_f32(prev + amount, 0.0f, world->config.max_cell_nutrient);
     world->nutrients[idx] = next;
     world->total_nutrients += (double)(next - prev);
+}
+
+void eid_world_deposit_carrion(eid_world_t* world, float x, float y, float amount) {
+    if (amount <= 0.0f) return;
+    uint32_t idx = eid_world_cell_index(world, x, y);
+    float prev = world->carrion[idx];
+    float next = clamp_f32(prev + amount, 0.0f, world->config.max_cell_nutrient);
+    world->carrion[idx] = next;
+    world->total_carrion += (double)(next - prev);
 }
 
 void eid_world_deposit_toxicity(eid_world_t* world, float x, float y, float amount) {
@@ -348,6 +439,22 @@ void eid_world_paint_toxicity(eid_world_t* world, float x, float y, float radius
     paint_radial(world, world->toxicity, 1.0f, x, y, radius, amount);
 }
 
+void eid_world_update_climate(eid_world_t* world, double elapsed_time) {
+    float season_p = (world->config.season_period_sec > 1.0f) ? world->config.season_period_sec : 240.0f;
+    float day_p = (world->config.day_period_sec > 1.0f) ? world->config.day_period_sec : 40.0f;
+
+    world->season_phase = (float)fmod(elapsed_time / (double)season_p, 1.0);
+    world->day_phase = (float)fmod(elapsed_time / (double)day_p, 1.0);
+
+    float season_sin = sinf(world->season_phase * EID_WORLD_TWO_PI);
+    float day_sin = sinf(world->day_phase * EID_WORLD_TWO_PI);
+
+    world->seasonal_temp_offset = world->config.seasonal_amplitude * season_sin;
+    float day_light = 0.55f + 0.45f * day_sin;
+    float season_light = 0.80f + 0.20f * season_sin;
+    world->current_light = clamp_f32(day_light * season_light, 0.15f, 1.0f);
+}
+
 static uint32_t diffuse_field_in_place(
     eid_world_t* world,
     float** field_ptr,
@@ -356,9 +463,7 @@ static uint32_t diffuse_field_in_place(
     float max_val,
     float dt
 ) {
-    if (dt <= 0.0f || (coeff <= 0.0f && decay <= 0.0f)) {
-        return 0U;
-    }
+    if (dt <= 0.0f || (coeff <= 0.0f && decay <= 0.0f)) return 0U;
 
     float dx = (world->cell_width < world->cell_height) ? world->cell_width : world->cell_height;
     float dx2 = dx * dx;
@@ -366,9 +471,7 @@ static uint32_t diffuse_field_in_place(
 
     const float safe_lambda = 0.20f;
     uint32_t substeps = 1U;
-    if (raw_lambda > safe_lambda) {
-        substeps = (uint32_t)ceilf(raw_lambda / safe_lambda);
-    }
+    if (raw_lambda > safe_lambda) substeps = (uint32_t)ceilf(raw_lambda / safe_lambda);
     if (substeps > 64U) substeps = 64U;
 
     float lambda = raw_lambda / (float)substeps;
@@ -396,10 +499,8 @@ static uint32_t diffuse_field_in_place(
 
                 float center = src[y * gw + x];
                 float laplacian =
-                    src[y * gw + x_rt] +
-                    src[y * gw + x_lt] +
-                    src[y_up * gw + x] +
-                    src[y_dn * gw + x] -
+                    src[y * gw + x_rt] + src[y * gw + x_lt] +
+                    src[y_up * gw + x] + src[y_dn * gw + x] -
                     4.0f * center;
 
                 float updated = (center + lambda * laplacian) * decay_mul;
@@ -411,50 +512,47 @@ static uint32_t diffuse_field_in_place(
         *field_ptr = world->nutrients_scratch;
         world->nutrients_scratch = tmp;
     }
-
     return substeps;
 }
 
 void eid_world_diffuse_nutrients(eid_world_t* world, float dt) {
     world->last_substeps = diffuse_field_in_place(
-        world,
-        &world->nutrients,
-        world->config.diffusion_coeff,
-        0.0f,
-        world->config.max_cell_nutrient,
-        dt
+        world, &world->nutrients, world->config.diffusion_coeff, 0.0f,
+        world->config.max_cell_nutrient, dt
     );
 }
 
 void eid_world_update_secondary_fields(eid_world_t* world, float dt) {
-    (void)diffuse_field_in_place(
-        world,
-        &world->toxicity,
-        world->config.toxicity_diffusion,
-        world->config.toxicity_decay,
-        1.0f,
-        dt
-    );
-    (void)diffuse_field_in_place(
-        world,
-        &world->pheromone,
-        world->config.pheromone_diffusion,
-        world->config.pheromone_decay,
-        1.0f,
-        dt
-    );
+    (void)diffuse_field_in_place(world, &world->toxicity, world->config.toxicity_diffusion, world->config.toxicity_decay, 1.0f, dt);
+    (void)diffuse_field_in_place(world, &world->pheromone, world->config.pheromone_diffusion, world->config.pheromone_decay, 1.0f, dt);
+
+    /* Carrion slowly decomposes and mineralizes back into inorganic nutrients! */
+    float decay_r = world->config.carrion_decay_rate;
+    float max_n = world->config.max_cell_nutrient;
+    double carrion_sum = 0.0;
+    for (uint32_t i = 0; i < world->cell_count; ++i) {
+        float c = world->carrion[i];
+        if (c > 1e-5f) {
+            float mineralized = c * (1.0f - expf(-decay_r * dt));
+            world->carrion[i] = c - mineralized;
+            world->nutrients[i] = clamp_f32(world->nutrients[i] + mineralized * 0.85f, 0.0f, max_n);
+            carrion_sum += (double)world->carrion[i];
+        }
+    }
+    world->total_carrion = carrion_sum;
 }
 
 void eid_world_regenerate_nutrients(eid_world_t* world, float dt) {
     if (dt <= 0.0f || world->config.regeneration_rate <= 0.0f) return;
     float max_n = world->config.max_cell_nutrient;
-    float r = world->config.regeneration_rate;
+    float r = world->config.regeneration_rate * world->current_light;
     double sum = 0.0;
 
     for (uint32_t i = 0; i < world->cell_count; ++i) {
         float n = world->nutrients[i];
+        float fertility = 0.40f + 0.85f * world->moisture[i];
         float headroom = (max_n > 0.0f) ? (1.0f - n / max_n) : 0.0f;
-        float growth = r * headroom * (n + 0.25f) * dt;
+        float growth = r * fertility * headroom * (n + 0.30f) * dt;
         float next = clamp_f32(n + growth, 0.0f, max_n);
         world->nutrients[i] = next;
         sum += (double)next;
@@ -464,10 +562,13 @@ void eid_world_regenerate_nutrients(eid_world_t* world, float dt) {
 
 double eid_world_recompute_total_nutrients(eid_world_t* world) {
     double sum = 0.0;
+    double csum = 0.0;
     for (uint32_t i = 0; i < world->cell_count; ++i) {
         sum += (double)world->nutrients[i];
+        csum += (double)world->carrion[i];
     }
     world->total_nutrients = sum;
+    world->total_carrion = csum;
     return sum;
 }
 
@@ -478,6 +579,7 @@ uint64_t eid_world_hash(const eid_world_t* world, uint64_t hash) {
         hash = eid_hash_f32(hash, world->nutrients[i]);
         hash = eid_hash_f32(hash, world->toxicity[i]);
         hash = eid_hash_f32(hash, world->pheromone[i]);
+        hash = eid_hash_f32(hash, world->carrion[i]);
     }
     return hash;
 }

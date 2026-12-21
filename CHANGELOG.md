@@ -19,6 +19,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Bottom Evolution Analytics panel (live rolling plots for Population, Nutrients, Mean Generation, and Genetic Variance).
 - **Local vcpkg Dependencies Installed**: `glfw3`, `glad`, `imgui[core,glfw-binding,opengl3-binding]`, `sqlite3`.
 
+## [1.1.0] - 2026-12-21
+
+### Added — Biological Realism & Multi-Species Coexistence Update
+- **Diploid 24-Gene Genetics & Sexual Reproduction**:
+  - Expanded genome to 24 genes (`optimal_temp`, `armor`, `camouflage`, `immunity_locus`, `detritivory`, `growth_rate`).
+  - Added diploid homologous allele pairs (`eid_diploid_genome_t`) with meiosis, recombination, and reproductive isolation via mate genetic-compatibility threshold.
+- **Ontogeny, Gut Digestion & Thermal Performance Curves**:
+  - Offspring hatch as juveniles (`45%` size) and invest surplus energy to grow to maturity (`78%+`) before reproducing.
+  - Added finite-rate gut digestion queue (`gut_food`) and asymmetric biological Thermal Performance Curves (TPC).
+- **True Multi-Trophic Coexistence & Planetary Climate**:
+  - Strict trophic specialization: carnivores cannot graze plants, herbivores graze light/moisture-grown biomass, and scavengers/detritivores feed on decaying **Carrion** corpses.
+  - Procedural fBM **Elevation** and **Moisture** maps plus **Day/Night** and **Seasonal** climate cycles.
+- **Red Queen Pathogens & Immunity**:
+  - Genotype-specific pathogen transmission (`immunity_locus` vs `pathogen_antigen`) with acquired `immune_memory` preventing single-species monocultures.
+- **Evolved Recurrent Neural Brains**:
+  - Upgraded `eid_neural_net_t` to recurrent working-memory topology (`8 + 6 -> 6 -> 4`) with crossover/mutation, toggleable live in the GUI.
+- **Anatomical OpenGL 4.5 / GLSL Shaders**:
+  - Added Terrain contour/water base, Carrion layer, Day/Night ambient lighting, Armor chitin rims, and pulsing Pathogen infection auras.
+
 ## [1.0.0] - 2026-12-21
 
 ### Added

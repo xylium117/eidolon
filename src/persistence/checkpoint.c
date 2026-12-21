@@ -33,7 +33,7 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
 
     eid_checkpoint_header_t hdr;
     hdr.magic = EIDOLON_CHECKPOINT_MAGIC;
-    hdr.version = 2U;
+    hdr.version = 3U;
     hdr.gene_count = EID_GENE_COUNT;
     hdr.cell_count = sim->world.cell_count;
     hdr.high_water = sim->organisms.high_water;
@@ -51,8 +51,10 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
     ok = ok && write_all(f, sim->world.temperature, sizeof(float), hdr.cell_count);
     ok = ok && write_all(f, sim->world.toxicity, sizeof(float), hdr.cell_count);
     ok = ok && write_all(f, sim->world.pheromone, sizeof(float), hdr.cell_count);
+    ok = ok && write_all(f, sim->world.carrion, sizeof(float), hdr.cell_count);
+    ok = ok && write_all(f, sim->world.elevation, sizeof(float), hdr.cell_count);
+    ok = ok && write_all(f, sim->world.moisture, sizeof(float), hdr.cell_count);
 
-    /* Persist species registry */
     ok = ok && write_all(f, &sim->species.count, sizeof(uint32_t), 1);
     ok = ok && write_all(f, &sim->species.active_count, sizeof(uint32_t), 1);
     ok = ok && write_all(f, &sim->species.next_species_id, sizeof(uint32_t), 1);
@@ -68,6 +70,7 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
     uint32_t hw = hdr.high_water;
     ok = ok && write_all(f, o->id, sizeof(uint64_t), hw);
     ok = ok && write_all(f, o->parent_id, sizeof(uint64_t), hw);
+    ok = ok && write_all(f, o->parent_b_id, sizeof(uint64_t), hw);
     ok = ok && write_all(f, o->species_id, sizeof(uint32_t), hw);
     ok = ok && write_all(f, o->generation, sizeof(uint32_t), hw);
     ok = ok && write_all(f, o->birth_tick, sizeof(uint64_t), hw);
@@ -78,19 +81,29 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
     ok = ok && write_all(f, o->orientation, sizeof(float), hw);
     ok = ok && write_all(f, o->age, sizeof(float), hw);
     ok = ok && write_all(f, o->energy, sizeof(float), hw);
+    ok = ok && write_all(f, o->gut_food, sizeof(float), hw);
     ok = ok && write_all(f, o->health, sizeof(float), hw);
     ok = ok && write_all(f, o->body_size, sizeof(float), hw);
+    ok = ok && write_all(f, o->growth_stage, sizeof(float), hw);
     ok = ok && write_all(f, o->mass, sizeof(float), hw);
     ok = ok && write_all(f, o->max_energy, sizeof(float), hw);
     ok = ok && write_all(f, o->metabolic_rate, sizeof(float), hw);
     ok = ok && write_all(f, o->sensory_radius, sizeof(float), hw);
+    ok = ok && write_all(f, o->repro_cooldown, sizeof(float), hw);
     ok = ok && write_all(f, o->lifetime_food, sizeof(float), hw);
     ok = ok && write_all(f, o->offspring_count, sizeof(uint32_t), hw);
     ok = ok && write_all(f, o->behaviour, sizeof(uint8_t), hw);
+    ok = ok && write_all(f, o->infected, sizeof(uint8_t), hw);
+    ok = ok && write_all(f, o->pathogen_antigen, sizeof(float), hw);
+    ok = ok && write_all(f, o->infection_timer, sizeof(float), hw);
+    ok = ok && write_all(f, o->immune_memory, sizeof(float), hw);
     ok = ok && write_all(f, o->sensed_food, sizeof(float), hw);
     ok = ok && write_all(f, o->sensed_grad_x, sizeof(float), hw);
     ok = ok && write_all(f, o->sensed_grad_y, sizeof(float), hw);
     ok = ok && write_all(f, o->genomes, sizeof(eid_genome_t), hw);
+    ok = ok && write_all(f, o->diploids, sizeof(eid_diploid_genome_t), hw);
+    ok = ok && write_all(f, o->brains, sizeof(eid_neural_net_t), hw);
+    ok = ok && write_all(f, o->nn_hidden, sizeof(*o->nn_hidden), hw);
 
     if (fclose(f) != 0 || !ok) return EID_ERR_IO;
     return EID_OK;
@@ -104,7 +117,7 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     eid_checkpoint_header_t hdr;
     if (!read_all(f, &hdr, sizeof(hdr), 1) ||
         hdr.magic != EIDOLON_CHECKPOINT_MAGIC ||
-        hdr.version != 2U ||
+        hdr.version != 3U ||
         hdr.gene_count != EID_GENE_COUNT) {
         fclose(f);
         return EID_ERR_INVALID_ARG;
@@ -136,6 +149,9 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     ok = ok && read_all(f, sim->world.temperature, sizeof(float), hdr.cell_count);
     ok = ok && read_all(f, sim->world.toxicity, sizeof(float), hdr.cell_count);
     ok = ok && read_all(f, sim->world.pheromone, sizeof(float), hdr.cell_count);
+    ok = ok && read_all(f, sim->world.carrion, sizeof(float), hdr.cell_count);
+    ok = ok && read_all(f, sim->world.elevation, sizeof(float), hdr.cell_count);
+    ok = ok && read_all(f, sim->world.moisture, sizeof(float), hdr.cell_count);
 
     uint32_t sp_count = 0U;
     ok = ok && read_all(f, &sp_count, sizeof(uint32_t), 1);
@@ -160,6 +176,7 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     uint32_t hw = hdr.high_water;
     ok = ok && read_all(f, o->id, sizeof(uint64_t), hw);
     ok = ok && read_all(f, o->parent_id, sizeof(uint64_t), hw);
+    ok = ok && read_all(f, o->parent_b_id, sizeof(uint64_t), hw);
     ok = ok && read_all(f, o->species_id, sizeof(uint32_t), hw);
     ok = ok && read_all(f, o->generation, sizeof(uint32_t), hw);
     ok = ok && read_all(f, o->birth_tick, sizeof(uint64_t), hw);
@@ -170,19 +187,29 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     ok = ok && read_all(f, o->orientation, sizeof(float), hw);
     ok = ok && read_all(f, o->age, sizeof(float), hw);
     ok = ok && read_all(f, o->energy, sizeof(float), hw);
+    ok = ok && read_all(f, o->gut_food, sizeof(float), hw);
     ok = ok && read_all(f, o->health, sizeof(float), hw);
     ok = ok && read_all(f, o->body_size, sizeof(float), hw);
+    ok = ok && read_all(f, o->growth_stage, sizeof(float), hw);
     ok = ok && read_all(f, o->mass, sizeof(float), hw);
     ok = ok && read_all(f, o->max_energy, sizeof(float), hw);
     ok = ok && read_all(f, o->metabolic_rate, sizeof(float), hw);
     ok = ok && read_all(f, o->sensory_radius, sizeof(float), hw);
+    ok = ok && read_all(f, o->repro_cooldown, sizeof(float), hw);
     ok = ok && read_all(f, o->lifetime_food, sizeof(float), hw);
     ok = ok && read_all(f, o->offspring_count, sizeof(uint32_t), hw);
     ok = ok && read_all(f, o->behaviour, sizeof(uint8_t), hw);
+    ok = ok && read_all(f, o->infected, sizeof(uint8_t), hw);
+    ok = ok && read_all(f, o->pathogen_antigen, sizeof(float), hw);
+    ok = ok && read_all(f, o->infection_timer, sizeof(float), hw);
+    ok = ok && read_all(f, o->immune_memory, sizeof(float), hw);
     ok = ok && read_all(f, o->sensed_food, sizeof(float), hw);
     ok = ok && read_all(f, o->sensed_grad_x, sizeof(float), hw);
     ok = ok && read_all(f, o->sensed_grad_y, sizeof(float), hw);
     ok = ok && read_all(f, o->genomes, sizeof(eid_genome_t), hw);
+    ok = ok && read_all(f, o->diploids, sizeof(eid_diploid_genome_t), hw);
+    ok = ok && read_all(f, o->brains, sizeof(eid_neural_net_t), hw);
+    ok = ok && read_all(f, o->nn_hidden, sizeof(*o->nn_hidden), hw);
 
     fclose(f);
     if (!ok || eid_simulation_state_hash(sim) != hdr.state_hash) {
