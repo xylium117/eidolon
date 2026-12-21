@@ -42,6 +42,7 @@ typedef enum eid_gene_id {
     EID_GENE_SEGMENTS,              /* Body segment count [1.0, 5.0] */
     EID_GENE_FIN_SIZE,              /* Swimming/steering appendage size [0.0, 1.0] */
     EID_GENE_FOV_ANGLE,             /* Sensory field-of-view half-angle [0.25, 1.0] */
+    EID_GENE_ACTIVITY_PHASE,        /* 0=nocturnal, 0.5=crepuscular, 1=diurnal [0, 1] */
     EID_GENE_COUNT
 } eid_gene_id_t;
 

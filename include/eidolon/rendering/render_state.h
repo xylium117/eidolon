@@ -46,6 +46,7 @@ typedef struct eid_organism_instance {
     float growth_stage;
     float segments;
     float fin_size;
+    float sleep_state;
     uint32_t species_id;
 } eid_organism_instance_t;
 

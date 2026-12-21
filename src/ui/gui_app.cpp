@@ -188,6 +188,7 @@ layout(location = 13) in float i_gut_norm;
 layout(location = 14) in float i_growth_stage;
 layout(location = 15) in float i_segments;
 layout(location = 16) in float i_fin_size;
+layout(location = 17) in float i_sleep_state;
 
 uniform vec4 u_cam;
 uniform vec2 u_viewport;
@@ -206,6 +207,7 @@ out float v_gut;
 out float v_growth;
 out float v_segments;
 out float v_fin_size;
+out float v_sleep;
 out float v_speed_norm;
 
 void main() {
@@ -231,6 +233,7 @@ void main() {
     v_growth = i_growth_stage;
     v_segments = i_segments;
     v_fin_size = i_fin_size;
+    v_sleep = i_sleep_state;
     v_speed_norm = clamp(speed / 65.0, 0.0, 1.0);
     gl_Position = vec4(ndc, 0.0, 1.0);
 }
@@ -252,6 +255,7 @@ in float v_gut;
 in float v_growth;
 in float v_segments;
 in float v_fin_size;
+in float v_sleep;
 in float v_speed_norm;
 
 uniform float u_time;
@@ -281,8 +285,9 @@ vec3 species_colour(float h) {
 
 void main() {
     vec2 p = v_uv;
+    float is_asleep = step(0.5, v_sleep);
     float beat = 3.5 + 7.5 * v_speed_norm;
-    float wag = 0.065 * sin(u_time * beat - p.x * 5.5 + v_hue * 25.0);
+    float wag = (1.0 - is_asleep) * 0.065 * sin(u_time * beat - p.x * 5.5 + v_hue * 25.0);
 
     // Guild-specific & evolved multi-segment anatomical silhouette
     float is_pred = smoothstep(0.45, 0.65, v_pref);
@@ -332,7 +337,7 @@ void main() {
     if (body > 0.25) discard;
 
     float membrane = smoothstep(0.03, -0.04, body);
-    float glow = exp(-max(body, 0.0) * 11.5) * (0.30 + 0.55 * v_energy);
+    float glow = exp(-max(body, 0.0) * 11.5) * (0.30 + 0.55 * v_energy) * mix(1.0, 0.35, is_asleep);
 
     // Internal anatomy: nucleus + gut vacuole (glows warm amber when full)
     float nucleus = smoothstep(0.14, 0.03, length(p - vec2(0.18, 0.0)) - 0.11);
@@ -1216,6 +1221,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     glEnableVertexAttribArray(14); glVertexAttribPointer(14, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, growth_stage)); glVertexAttribDivisor(14, 1);
     glEnableVertexAttribArray(15); glVertexAttribPointer(15, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, segments));     glVertexAttribDivisor(15, 1);
     glEnableVertexAttribArray(16); glVertexAttribPointer(16, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, fin_size));     glVertexAttribDivisor(16, 1);
+    glEnableVertexAttribArray(17); glVertexAttribPointer(17, 1, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, sleep_state));  glVertexAttribDivisor(17, 1);
 
     /* Offscreen HDR Scene FBO for bioluminescent bloom */
     GLuint scene_fbo = 0, scene_tex = 0;
@@ -1649,11 +1655,16 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                             sim.organisms.genomes[idx].genes[EID_GENE_FIN_SIZE],
                             sim.organisms.genomes[idx].genes[EID_GENE_FOV_ANGLE] * 360.0f,
                             (unsigned)sim.organisms.brains[idx].active_synapses);
+                const uint8_t ss = sim.organisms.sleep_state[idx];
+                const float ap = sim.organisms.genomes[idx].genes[EID_GENE_ACTIVITY_PHASE];
+                const char* sstr = (ss == 2U) ? "Torpor" : ((ss == 1U) ? "Sleeping" : "Awake");
+                const char* nstr = (ap < 0.35f) ? "Nocturnal" : ((ap > 0.65f) ? "Diurnal" : "Crepuscular");
+                ImGui::Text("State: %s | Niche: %s", sstr, nstr);
                 float e_frac = sim.organisms.energy[idx] / std::max(sim.organisms.max_energy[idx], 1.0f);
                 ImGui::ProgressBar(e_frac, ImVec2(-1, 0), "Energy");
                 ImGui::ProgressBar(sim.organisms.health[idx], ImVec2(-1, 0), "Health");
 
-                if (ImGui::TreeNode("Diploid Phenotype (32 Genes)")) {
+                if (ImGui::TreeNode("Diploid Phenotype (33 Genes)")) {
                     for (int g = 0; g < EID_GENE_COUNT; ++g) {
                         const eid_gene_spec_t* sp = eid_gene_spec_get((eid_gene_id_t)g);
                         ImGui::Text("%-20s %.3f", sp->name, sim.organisms.genomes[idx].genes[g]);

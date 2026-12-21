@@ -63,6 +63,7 @@ typedef struct eid_organism_store {
     uint32_t* offspring_count;
     uint8_t* behaviour;
     uint8_t* life_stage;
+    uint8_t* sleep_state;    /* 0=awake, 1=circadian sleep, 2=cold torpor */
 
     /* Red Queen pathogen & immunity state */
     uint8_t* infected;

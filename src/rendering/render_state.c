@@ -103,6 +103,7 @@ uint32_t eid_render_snapshot_build(
         inst->growth_stage = store->growth_stage[i];
         inst->segments = store->genomes[i].genes[EID_GENE_SEGMENTS];
         inst->fin_size = store->genomes[i].genes[EID_GENE_FIN_SIZE];
+        inst->sleep_state = (float)store->sleep_state[i];
         inst->species_id = store->species_id[i];
     }
     snap->count = out;

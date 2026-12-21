@@ -35,7 +35,8 @@ static const eid_gene_spec_t EID_GENE_SPECS[EID_GENE_COUNT] = {
     {"parental_care",          0.0f,    1.0f,    0.40f,   0.8f},
     {"segments",               1.0f,    5.0f,    2.00f,   0.8f},
     {"fin_size",               0.0f,    1.0f,    0.35f,   0.9f},
-    {"fov_angle",              0.25f,   1.0f,    0.65f,   0.8f}
+    {"fov_angle",              0.25f,   1.0f,    0.65f,   0.8f},
+    {"activity_phase",         0.0f,    1.0f,    0.50f,   0.9f}
 };
 
 static float clamp_f32(float v, float lo, float hi) {

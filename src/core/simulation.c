@@ -623,6 +623,27 @@ static void sense_and_move_range(uint32_t start, uint32_t end, void* user_data) 
 
         float max_speed = org->genomes[i].genes[EID_GENE_MAX_SPEED] * tpc * habitat_mul * elder_mul *
                           (0.65f + 0.35f * org->growth_stage[i]);
+
+        /* Circadian Sleep & Cold Torpor state evaluation */
+        float act_phase = org->genomes[i].genes[EID_GENE_ACTIVITY_PHASE];
+        uint8_t sstate = 0U;
+        if (threat_urgency < 0.25f) {
+            if (tpc < 0.28f) {
+                sstate = 2U; /* Cold torpor */
+            } else if ((act_phase > 0.65f && sim->world.current_light < 0.35f) ||
+                       (act_phase < 0.35f && sim->world.current_light > 0.72f)) {
+                sstate = 1U; /* Circadian sleep */
+            }
+        }
+        org->sleep_state[i] = sstate;
+        if (sstate > 0U) {
+            org->behaviour[i] = (uint8_t)EID_EXT_REST;
+            sim->next_pos_x[i] = px;
+            sim->next_pos_y[i] = py;
+            sim->next_vel_x[i] = org->vel_x[i] * 0.10f;
+            sim->next_vel_y[i] = org->vel_y[i] * 0.10f;
+            continue;
+        }
         max_speed *= (1.0f - 0.25f * org->genomes[i].genes[EID_GENE_ARMOR]);
         float fin_size = org->genomes[i].genes[EID_GENE_FIN_SIZE];
         float segments = org->genomes[i].genes[EID_GENE_SEGMENTS];
@@ -978,7 +999,9 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
             org->genomes[i].genes[EID_GENE_TEMP_TOLERANCE]
         );
         if (tpc < 0.30f) {
-            org->health[i] -= (0.30f - tpc) * 0.35f * dt;
+            float cold_dmg = (0.30f - tpc) * 0.35f * dt;
+            if (org->sleep_state[i] == 2U) cold_dmg *= 0.50f;
+            org->health[i] -= cold_dmg;
         } else if (local_tox <= 0.02f && !org->infected[i] && org->health[i] < 1.0f) {
             org->health[i] = clamp_f32(org->health[i] + 0.05f * dt, 0.0f, 1.0f);
         }
@@ -994,7 +1017,8 @@ static void phase_interact_and_metabolize(eid_simulation_t* sim, float dt) {
         float nn_cost = sim->config.use_neural_brains
                             ? (0.0025f * (float)org->brains[i].active_synapses)
                             : 0.0f;
-        float basal_cost = (org->metabolic_rate[i] * trophic_tax + venom_cost +
+        float sleep_mul = (org->sleep_state[i] == 2U) ? 0.28f : ((org->sleep_state[i] == 1U) ? 0.45f : 1.0f);
+        float basal_cost = (org->metabolic_rate[i] * trophic_tax * sleep_mul + venom_cost +
                             morph_cost + nn_cost + interference) * dt;
         float move_cost = m->movement_coeff * powf(mass, m->mass_exponent) *
                           powf(speed, m->speed_exponent) * dt;
