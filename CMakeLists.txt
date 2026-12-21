@@ -80,6 +80,7 @@ endif()
 add_executable(eidolon
     src/main.c
     src/ui/gui_app.cpp
+    src/ui/gpu_compute.cpp
 )
 target_link_libraries(eidolon PRIVATE eidolon_core)
 

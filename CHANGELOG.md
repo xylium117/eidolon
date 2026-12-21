@@ -5,6 +5,15 @@ All notable changes to **Eidolon** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-21
+
+### Added — Optional OpenGL 4.5 GPU Compute Shader Backend (500k+ Fields)
+- **GLSL 450 Compute Shaders** (`shaders/compute/field_update.comp`, `organism_density.comp`, `density_to_tex.comp`):
+  - Implemented explicit 2D 5-point reaction-diffusion (`0 <= lambda <= 0.249`) + decay compute dispatch over SSBOs with toroidal/clamped boundaries.
+  - Implemented atomic organism spatial density splatting (`atomicAdd`) and `r32f` `image2D` texture normalization supporting 524,288+ organisms.
+- **GPU Compute Backend & Workstation Controls** (`eidolon/rendering/gpu_compute.h`, `src/ui/gpu_compute.cpp`, `src/ui/gui_app.cpp`, `src/core/simulation.c`):
+  - Added toggleable `GPU Compute Fields (GL 4.5)` offloading nutrient diffusion to the GPU, live `Density` visualization heatmap (`tex_density`, binding 9), and an in-app `Run 500k GPU Compute Bench` (`GL_TIME_ELAPSED` hardware timer over 524,288 cells and 524,288 organisms), with clean headless stubs when GUI is disabled.
+
 ## [2.3.1] - 2026-12-21
 
 ### Performance — CPU AVX2/Multi-Core & OpenGL 4.5 Persistent GPU Pipeline (60 FPS)

@@ -1,0 +1,45 @@
+#version 450 core
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(std430, binding = 0) readonly buffer FieldIn {
+    float u_in[];
+};
+
+layout(std430, binding = 1) writeonly buffer FieldOut {
+    float u_out[];
+};
+
+uniform ivec2 u_grid_size;
+uniform float u_lambda;
+uniform float u_decay_mul;
+uniform float u_max_val;
+uniform int u_toroidal;
+
+int wrap_coord(int c, int lim) {
+    if (u_toroidal != 0) {
+        int r = c % lim;
+        return (r < 0) ? (r + lim) : r;
+    }
+    return clamp(c, 0, lim - 1);
+}
+
+void main() {
+    int x = int(gl_GlobalInvocationID.x);
+    int y = int(gl_GlobalInvocationID.y);
+    if (x >= u_grid_size.x || y >= u_grid_size.y) return;
+
+    int gw = u_grid_size.x;
+    int gh = u_grid_size.y;
+
+    int x_rt = wrap_coord(x + 1, gw);
+    int x_lt = wrap_coord(x - 1, gw);
+    int y_up = wrap_coord(y + 1, gh);
+    int y_dn = wrap_coord(y - 1, gh);
+
+    float center = u_in[y * gw + x];
+    float lap = u_in[y * gw + x_rt] + u_in[y * gw + x_lt] +
+                u_in[y_up * gw + x] + u_in[y_dn * gw + x] - 4.0 * center;
+
+    float updated = (center + u_lambda * lap) * u_decay_mul;
+    u_out[y * gw + x] = clamp(updated, 0.0, u_max_val);
+}

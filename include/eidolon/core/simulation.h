@@ -47,6 +47,7 @@ typedef struct eid_sim_config {
     bool seasons_enabled;
     bool use_neural_brains;
     bool fast_realtime_mode; /* Skip per-tick state_hash & gene variance in GUI */
+    bool gpu_compute_fields; /* Offload nutrient reaction-diffusion to GL 4.5 compute */
     float initial_predator_fraction;
     float speciation_threshold;
     uint32_t worker_threads;

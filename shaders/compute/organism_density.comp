@@ -1,0 +1,25 @@
+#version 450 core
+layout(local_size_x = 256) in;
+
+layout(std430, binding = 0) readonly buffer OrgPositions {
+    vec2 u_pos[];
+};
+
+layout(std430, binding = 1) buffer DensityGrid {
+    uint u_counts[];
+};
+
+uniform uint u_count;
+uniform ivec2 u_grid_size;
+uniform vec2 u_world_size;
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx >= u_count) return;
+
+    vec2 p = u_pos[idx];
+    vec2 uv = clamp(p / max(u_world_size, vec2(1e-4)), vec2(0.0), vec2(0.999999));
+    int gx = clamp(int(uv.x * float(u_grid_size.x)), 0, u_grid_size.x - 1);
+    int gy = clamp(int(uv.y * float(u_grid_size.y)), 0, u_grid_size.y - 1);
+    atomicAdd(u_counts[gy * u_grid_size.x + gx], 1u);
+}

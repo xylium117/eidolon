@@ -2,8 +2,10 @@
 
 #ifdef EIDOLON_HAS_GUI
 
-#include <GLFW/glfw3.h>
 #include <glad/glad.h>
+
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
@@ -23,6 +25,7 @@
 #include "eidolon/ecology/disturbances.h"
 #include "eidolon/persistence/checkpoint.h"
 #include "eidolon/persistence/sqlite_store.h"
+#include "eidolon/rendering/gpu_compute.h"
 #include "eidolon/rendering/render_state.h"
 
 #ifdef _WIN32
@@ -63,6 +66,7 @@ layout(binding = 5) uniform sampler2D u_elevation_tex;
 layout(binding = 6) uniform sampler2D u_plankton_tex;
 layout(binding = 7) uniform sampler2D u_microbes_tex;
 layout(binding = 8) uniform sampler2D u_fruits_tex;
+layout(binding = 9) uniform sampler2D u_density_tex;
 
 uniform vec4 u_world_rect;
 uniform vec4 u_storm;
@@ -72,6 +76,7 @@ uniform float u_toxicity_w;
 uniform float u_pheromone_w;
 uniform float u_temperature_w;
 uniform float u_carrion_w;
+uniform float u_density_w;
 uniform float u_light;
 uniform float u_time;
 uniform float u_sea_level;
@@ -160,6 +165,13 @@ void main() {
 
     // Optional thermal tint
     col += vec3(0.88, 0.38, 0.16) * max(tp - 0.45, 0.0) * clamp(u_temperature_w, 0.0, 1.0) * 0.48;
+
+    // Optional 500k+ GPU compute atomic population density heatmap
+    if (u_density_w > 0.01) {
+        float dn = clamp(texture(u_density_tex, v_uv).r, 0.0, 1.0);
+        vec3 dcol = mix(vec3(0.10, 0.68, 0.92), vec3(0.98, 0.34, 0.72), dn);
+        col = mix(col, col + dcol * (0.25 + 0.95 * dn), clamp(u_density_w, 0.0, 1.0) * smoothstep(0.01, 0.25, dn));
+    }
 
     // Day/Night & Seasonal atmosphere (night shifts toward cool moonlight indigo)
     float day_t = clamp(u_light, 0.15, 1.0);
@@ -1260,6 +1272,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     const GLint uf_pher_w = glGetUniformLocation(field_prog, "u_pheromone_w");
     const GLint uf_temp_w = glGetUniformLocation(field_prog, "u_temperature_w");
     const GLint uf_carr_w = glGetUniformLocation(field_prog, "u_carrion_w");
+    const GLint uf_dens_w = glGetUniformLocation(field_prog, "u_density_w");
     const GLint uf_light = glGetUniformLocation(field_prog, "u_light");
     const GLint uf_time = glGetUniformLocation(field_prog, "u_time");
     const GLint uf_sea_level = glGetUniformLocation(field_prog, "u_sea_level");
@@ -1401,6 +1414,10 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     GLuint tex_plank = create_field_texture(gw, gh);
     GLuint tex_microbes = create_field_texture(gw, gh);
     GLuint tex_fruits = create_field_texture(gw, gh);
+    GLuint tex_density = create_field_texture(gw, gh);
+    eid_gpu_compute_t* gpu_ctx =
+        eid_gpu_compute_create(gw, gh, std::max(cfg.max_population, 524288U));
+    eid_gpu_compute_bench_t gpu_bench = {};
     glActiveTexture(GL_TEXTURE5);
     glBindTexture(GL_TEXTURE_2D, tex_elev);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT,
@@ -1525,6 +1542,14 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             auto t_sim0 = std::chrono::steady_clock::now();
             for (int s = 0; s < ticks_per_frame; ++s) {
                 eid_simulation_step(&sim);
+                if (sim.config.gpu_compute_fields && gpu_ctx != nullptr) {
+                    (void)eid_gpu_compute_diffuse_field(
+                        gpu_ctx, sim.world.nutrients, sim.world.config.diffusion_coeff, 0.0f,
+                        sim.world.config.max_cell_nutrient, sim.world.cell_width,
+                        sim.world.cell_height,
+                        sim.world.config.boundary_mode == EID_BOUNDARY_TOROIDAL,
+                        (float)sim.timestep.fixed_dt);
+                }
                 if (db_recording && db_store && (sim.stats.tick % 20ULL) == 0ULL) {
                     (void)eid_sqlite_store_record_snapshot(db_store, &sim);
                 }
@@ -1662,6 +1687,15 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                                 snap.instances);
             }
         }
+        if (vis_mode == (int)EID_VIS_POPULATION_DENSITY && gpu_ctx != nullptr) {
+            const eid_organism_instance_t* src_inst =
+                persistent_vbo ? (mapped_inst + base_instance) : snap.instances;
+            (void)eid_gpu_compute_splat_density(gpu_ctx, src_inst, inst_count,
+                                                sim.world.config.width, sim.world.config.height,
+                                                tex_density);
+        }
+        glActiveTexture(GL_TEXTURE9);
+        glBindTexture(GL_TEXTURE_2D, tex_density);
 
         /* Pass 1: Render World + Organisms into Offscreen HDR FBO */
         glBindFramebuffer(GL_FRAMEBUFFER, scene_fbo);
@@ -1682,6 +1716,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         glUniform1f(uf_pher_w, w_pheromone);
         glUniform1f(uf_temp_w, w_temperature);
         glUniform1f(uf_carr_w, w_carrion);
+        glUniform1f(uf_dens_w, (vis_mode == (int)EID_VIS_POPULATION_DENSITY) ? 1.0f : 0.0f);
         glUniform1f(uf_light, sim.world.current_light);
         glUniform1f(uf_time, t_sec);
         glUniform1f(uf_sea_level, sim.world.sea_level);
@@ -1858,6 +1893,16 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::Checkbox("Show Mutation Tree Window", &show_phylo_tree);
         ImGui::Checkbox("Show Deep Family Tree", &show_family_tree);
         ImGui::Checkbox("Show Relationship Arcs", &show_rel_arcs);
+        if (gpu_ctx != nullptr) {
+            ImGui::Checkbox("GPU Compute Fields (GL 4.5)", &sim.config.gpu_compute_fields);
+            if (ImGui::Button("Run 500k GPU Compute Bench")) {
+                gpu_bench = eid_gpu_compute_run_500k_bench(gpu_ctx);
+            }
+            if (gpu_bench.ok) {
+                ImGui::Text("GPU 524k cells: %.2fms | 524k orgs: %.2fms", gpu_bench.field_ms,
+                            gpu_bench.density_ms);
+            }
+        }
 
         ImGui::SeparatorText("Environmental Disturbances");
         if (ImGui::Button("Collapse -50%"))
@@ -2310,6 +2355,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         glfwSwapBuffers(window);
     }
 
+    eid_gpu_compute_destroy(gpu_ctx);
     if (db_store)
         eid_sqlite_store_close(db_store);
     for (uint32_t s = 0U; s < kInstSlots; ++s) {
@@ -2331,6 +2377,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     glDeleteTextures(1, &tex_plank);
     glDeleteTextures(1, &tex_microbes);
     glDeleteTextures(1, &tex_fruits);
+    glDeleteTextures(1, &tex_density);
     glDeleteBuffers(1, &inst_vbo);
     glDeleteBuffers(1, &quad_vbo);
     glDeleteVertexArrays(1, &org_vao);

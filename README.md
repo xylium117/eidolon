@@ -255,7 +255,7 @@ CI additionally runs **Clang Debug with AddressSanitizer + UndefinedBehaviorSani
 - [x] 33-gene diploid genetics, NEAT synapse topology, 4-stage lifecycle, and phenotypic plasticity
 - [x] Multi-species flora, circadian sleep/torpor, spatial/cultural memory, microbes, currents & geological epochs
 - [x] AVX2 SIMD, parallel flora regeneration, and triple-buffered persistent GPU pipeline (`60 FPS`)
-- [ ] Optional GPU compute shader acceleration backend for 500k+ organism fields
+- [x] Optional GPU compute shader acceleration backend for 500k+ organism fields
 
 ---
 

@@ -48,6 +48,7 @@ eid_sim_config_t eid_sim_config_default(void) {
     cfg.seasons_enabled = true;
     cfg.use_neural_brains = false;
     cfg.fast_realtime_mode = false;
+    cfg.gpu_compute_fields = false;
     cfg.initial_predator_fraction = 0.16f;
     cfg.speciation_threshold = 0.24f;
     cfg.worker_threads = 1U;
@@ -1456,7 +1457,9 @@ void eid_simulation_step(eid_simulation_t* sim) {
     }
 
     /* 1. Environmental fields (nutrients + toxicity + pheromones + carrion mineralization). */
-    eid_world_diffuse_nutrients(&sim->world, dt);
+    if (!sim->config.gpu_compute_fields) {
+        eid_world_diffuse_nutrients(&sim->world, dt);
+    }
     eid_world_regenerate_nutrients_parallel(&sim->world, dt, sim->thread_pool);
     eid_world_update_secondary_fields(&sim->world, dt);
 
