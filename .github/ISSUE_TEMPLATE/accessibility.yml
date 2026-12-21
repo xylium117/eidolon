@@ -1,0 +1,30 @@
+name: Accessibility Issue
+description: Report a UI contrast, keyboard navigation, CLI readability, or documentation accessibility barrier
+title: "docs(a11y): "
+labels: ["accessibility", "triage"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Dear ImGui Workstation UI / Contrast
+        - Keyboard / Mouse Navigation
+        - Headless CLI Output / CSV / SQLite
+        - Documentation / README / Figures
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Accessibility Barrier Description
+      description: Describe the barrier and how it affects usability
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested Improvement
+      description: Optional suggestion for improving accessibility
+    validations:
+      required: false
