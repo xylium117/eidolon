@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "eidolon/core/rng.h"
+#include "eidolon/core/thread_pool.h"
 #include "eidolon/core/types.h"
 
 #ifdef __cplusplus
@@ -121,6 +122,7 @@ void eid_world_update_climate(eid_world_t* world, double elapsed_time);
 void eid_world_diffuse_nutrients(eid_world_t* world, float dt);
 void eid_world_update_secondary_fields(eid_world_t* world, float dt);
 void eid_world_regenerate_nutrients(eid_world_t* world, float dt);
+void eid_world_regenerate_nutrients_parallel(eid_world_t* world, float dt, eid_thread_pool_t* pool);
 
 double eid_world_recompute_total_nutrients(eid_world_t* world);
 uint64_t eid_world_hash(const eid_world_t* world, uint64_t hash);

@@ -45,6 +45,7 @@ eid_sim_config_t eid_sim_config_default(void) {
     cfg.pathogens_enabled = true;
     cfg.seasons_enabled = true;
     cfg.use_neural_brains = false;
+    cfg.fast_realtime_mode = false;
     cfg.initial_predator_fraction = 0.16f;
     cfg.speciation_threshold = 0.24f;
     cfg.worker_threads = 1U;
@@ -262,6 +263,8 @@ static void collect_statistics(eid_simulation_t* sim) {
     double trait_sum[EID_GENE_COUNT] = {0.0};
     double trait_sq_sum[EID_GENE_COUNT] = {0.0};
 
+    bool full_analytics = (!sim->config.fast_realtime_mode) || ((sim->timestep.tick % 10ULL) == 0ULL);
+
     for (uint32_t i = 0; i < org->high_water; ++i) {
         if (!org->pool.alive[i]) continue;
         alive += 1U;
@@ -284,10 +287,12 @@ static void collect_statistics(eid_simulation_t* sim) {
         sum_eff += (double)org->genomes[i].genes[EID_GENE_METABOLIC_EFFICIENCY];
         sum_sense += (double)org->sensory_radius[i];
 
-        for (int g = 0; g < EID_GENE_COUNT; ++g) {
-            double nv = (double)eid_genome_normalize_gene((eid_gene_id_t)g, org->genomes[i].genes[g]);
-            trait_sum[g] += nv;
-            trait_sq_sum[g] += nv * nv;
+        if (full_analytics) {
+            for (int g = 0; g < EID_GENE_COUNT; ++g) {
+                double nv = (double)eid_genome_normalize_gene((eid_gene_id_t)g, org->genomes[i].genes[g]);
+                trait_sum[g] += nv;
+                trait_sq_sum[g] += nv * nv;
+            }
         }
     }
 
@@ -328,14 +333,16 @@ static void collect_statistics(eid_simulation_t* sim) {
         sim->stats.mean_efficiency = (float)(sum_eff * inv);
         sim->stats.mean_sensory_radius = (float)(sum_sense * inv);
 
-        double total_var = 0.0;
-        for (int g = 0; g < EID_GENE_COUNT; ++g) {
-            double mean = trait_sum[g] * inv;
-            double var = trait_sq_sum[g] * inv - mean * mean;
-            if (var < 0.0) var = 0.0;
-            total_var += var;
+        if (full_analytics) {
+            double total_var = 0.0;
+            for (int g = 0; g < EID_GENE_COUNT; ++g) {
+                double mean = trait_sum[g] * inv;
+                double var = trait_sq_sum[g] * inv - mean * mean;
+                if (var < 0.0) var = 0.0;
+                total_var += var;
+            }
+            sim->stats.genetic_variance = (float)(total_var / (double)EID_GENE_COUNT);
         }
-        sim->stats.genetic_variance = (float)(total_var / (double)EID_GENE_COUNT);
     } else {
         sim->stats.mean_generation = 0.0f;
         sim->stats.mean_age = 0.0f;
@@ -346,7 +353,9 @@ static void collect_statistics(eid_simulation_t* sim) {
         sim->stats.genetic_variance = 0.0f;
     }
 
-    sim->stats.state_hash = eid_simulation_state_hash(sim);
+    if (full_analytics) {
+        sim->stats.state_hash = eid_simulation_state_hash(sim);
+    }
 }
 
 eid_status_t eid_simulation_init(eid_simulation_t* sim, const eid_sim_config_t* config) {
@@ -1426,7 +1435,7 @@ void eid_simulation_step(eid_simulation_t* sim) {
 
     /* 1. Environmental fields (nutrients + toxicity + pheromones + carrion mineralization). */
     eid_world_diffuse_nutrients(&sim->world, dt);
-    eid_world_regenerate_nutrients(&sim->world, dt);
+    eid_world_regenerate_nutrients_parallel(&sim->world, dt, sim->thread_pool);
     eid_world_update_secondary_fields(&sim->world, dt);
 
     /* 2. Rebuild spatial partitioning index for O(1) local neighbour queries. */
@@ -1437,7 +1446,7 @@ void eid_simulation_step(eid_simulation_t* sim) {
     eid_thread_pool_parallel_for(
         sim->thread_pool,
         sim->organisms.high_water,
-        128U,
+        64U,
         sense_and_move_range,
         &ctx
     );

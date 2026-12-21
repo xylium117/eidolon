@@ -834,6 +834,110 @@ void eid_world_regenerate_nutrients(eid_world_t* world, float dt) {
     world->total_plankton = psum;
 }
 
+typedef struct regen_row_ctx {
+    eid_world_t* world;
+    float dt;
+    float r;
+    float max_n;
+    float storm_r2;
+    eid_vec2_t storm_center;
+    double row_nut[512];
+    double row_plk[512];
+} regen_row_ctx_t;
+
+static void regen_rows_range(uint32_t y_start, uint32_t y_end, void* user_data) {
+    regen_row_ctx_t* ctx = (regen_row_ctx_t*)user_data;
+    eid_world_t* world = ctx->world;
+    float dt = ctx->dt;
+    float r = ctx->r;
+    float max_n = ctx->max_n;
+    uint32_t gw = world->config.grid_width;
+
+    for (uint32_t y = y_start; y < y_end; ++y) {
+        double r_sum = 0.0;
+        double r_psum = 0.0;
+        float py = ((float)y + 0.5f) * world->cell_height;
+        for (uint32_t x = 0; x < gw; ++x) {
+            float px = ((float)x + 0.5f) * world->cell_width;
+            uint32_t i = y * gw + x;
+            float elev = world->elevation[i];
+            eid_vec2_t ds = eid_world_delta(world, ctx->storm_center, eid_vec2_make(px, py));
+            float storm_boost = (ctx->storm_r2 > 1.0f && (ds.x * ds.x + ds.y * ds.y) < ctx->storm_r2) ? 1.55f : 1.0f;
+
+            if (elev >= world->sea_level - 0.04f) {
+                float n = world->nutrients[i];
+                float fertility = (0.40f + 0.85f * world->moisture[i]) * world->rainfall * storm_boost;
+                float headroom = (max_n > 0.0f) ? (1.0f - n / max_n) : 0.0f;
+                float growth = r * fertility * headroom * (n + 0.30f) * dt;
+                world->nutrients[i] = clamp_f32(n + growth, 0.0f, max_n);
+
+                if (elev >= world->sea_level - 0.02f) {
+                    float sh = world->shrubs[i];
+                    float sh_headroom = (max_n > 0.0f) ? (1.0f - sh / max_n) : 0.0f;
+                    float sh_growth = r * 0.38f * (0.55f + 0.45f * world->moisture[i]) * sh_headroom * (sh + 0.15f) * dt;
+                    world->shrubs[i] = clamp_f32(sh + sh_growth, 0.0f, max_n);
+
+                    float max_fr = max_n * 0.5f;
+                    float fr = world->fruits[i];
+                    float fr_cap = clamp_f32(sh * 0.55f, 0.0f, max_fr);
+                    if (fr < fr_cap) {
+                        float fr_growth = r * 0.45f * world->moisture[i] * storm_boost *
+                                          (1.0f - fr / (max_fr > 0.0f ? max_fr : 1.0f)) * (sh * 0.25f) * dt;
+                        world->fruits[i] = clamp_f32(fr + fr_growth, 0.0f, fr_cap);
+                    } else {
+                        world->fruits[i] *= expf(-0.04f * dt);
+                    }
+                }
+            } else {
+                world->nutrients[i] *= expf(-0.08f * dt);
+                world->shrubs[i] *= expf(-0.08f * dt);
+                world->fruits[i] *= expf(-0.12f * dt);
+            }
+            r_sum += (double)world->nutrients[i];
+
+            if (elev < world->sea_level + 0.04f) {
+                float p = world->plankton[i];
+                float headroom = (max_n > 0.0f) ? (1.0f - p / max_n) : 0.0f;
+                float pgrowth = r * 1.15f * headroom * (p + 0.35f) * dt;
+                world->plankton[i] = clamp_f32(p + pgrowth, 0.0f, max_n);
+            } else {
+                world->plankton[i] *= expf(-0.15f * dt);
+            }
+            r_psum += (double)world->plankton[i];
+        }
+        ctx->row_nut[y] = r_sum;
+        ctx->row_plk[y] = r_psum;
+    }
+}
+
+void eid_world_regenerate_nutrients_parallel(eid_world_t* world, float dt, eid_thread_pool_t* pool) {
+    if (!world || dt <= 0.0f || world->config.regeneration_rate <= 0.0f) return;
+    if (!pool || world->config.grid_height > 512U) {
+        eid_world_regenerate_nutrients(world, dt);
+        return;
+    }
+    regen_row_ctx_t ctx;
+    ctx.world = world;
+    ctx.dt = dt;
+    float co2_boost = clamp_f32(world->co2 / 0.04f, 0.5f, 1.8f);
+    ctx.r = world->config.regeneration_rate * world->current_light * co2_boost;
+    ctx.max_n = world->config.max_cell_nutrient;
+    ctx.storm_r2 = world->storm_radius * world->storm_radius;
+    ctx.storm_center = eid_vec2_make(world->storm_x, world->storm_y);
+
+    uint32_t gh = world->config.grid_height;
+    eid_thread_pool_parallel_for(pool, gh, 8U, regen_rows_range, &ctx);
+
+    double sum = 0.0;
+    double psum = 0.0;
+    for (uint32_t y = 0; y < gh; ++y) {
+        sum += ctx.row_nut[y];
+        psum += ctx.row_plk[y];
+    }
+    world->total_nutrients = sum;
+    world->total_plankton = psum;
+}
+
 double eid_world_recompute_total_nutrients(eid_world_t* world) {
     double sum = 0.0;
     double csum = 0.0;

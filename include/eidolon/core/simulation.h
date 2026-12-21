@@ -46,6 +46,7 @@ typedef struct eid_sim_config {
     bool pathogens_enabled;
     bool seasons_enabled;
     bool use_neural_brains;
+    bool fast_realtime_mode;    /* Skip per-tick state_hash & gene variance in GUI */
     float initial_predator_fraction;
     float speciation_threshold;
     uint32_t worker_threads;

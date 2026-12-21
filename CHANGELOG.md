@@ -5,6 +5,17 @@ All notable changes to **Eidolon** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.1] - 2026-12-21
+
+### Performance — CPU AVX2/Multi-Core & OpenGL 4.5 Persistent GPU Pipeline (60 FPS)
+- **AVX2 SIMD & Auto-Detected Worker Threads** (`CMakeLists.txt`, `eidolon/core/thread_pool.h`, `src/core/thread_pool.c`):
+  - Enabled `/O2 /Oi /Ot /arch:AVX2` on MSVC Release builds (`-O3` on GCC/Clang) and added `eid_hardware_concurrency()` so the GUI workstation automatically scales across all physical/logical CPU cores.
+- **Parallel Flora Regeneration & Fast Realtime Analytics** (`src/world/world.c`, `src/core/simulation.c`):
+  - Added bit-deterministic `eid_world_regenerate_nutrients_parallel()` over grid rows, tuned parallel chunk size to `64`, and added `fast_realtime_mode` (computing full 33-gene variance and FNV state hash every 10 ticks in GUI mode).
+- **Zero-Stall OpenGL 4.5 GPU Pipeline & 60 FPS Frame Budget** (`src/ui/gui_app.cpp`):
+  - Exported `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance` for automatic discrete GPU selection.
+  - Upgraded `inst_vbo` to triple-buffered persistent coherent mapped storage (`glBufferStorage` + `GLsync` fences + `glDrawArraysInstancedBaseInstance`), cached all uniform locations, skipped redundant static/paused field texture uploads, added shader early-outs, and added an adaptive `10.5 ms` 60 FPS simulation frame budget.
+
 ## [2.3.0] - 2026-12-21
 
 ### Added — Thermodynamic Conservation, Multi-Species Flora, Circadian Torpor, Cultural Memory & Geological Epochs
@@ -107,6 +118,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Right Organism Inspector panel (lineage, age, energy bar, all 18 normalized genes histogram & table).
   - Bottom Evolution Analytics panel (live rolling plots for Population, Nutrients, Mean Generation, and Genetic Variance).
 - **Local vcpkg Dependencies Installed**: `glfw3`, `glad`, `imgui[core,glfw-binding,opengl3-binding]`, `sqlite3`.
+
+## [2.3.1] - 2026-12-21
+
+### Performance — CPU AVX2/Multi-Core & OpenGL 4.5 Persistent GPU Pipeline (60 FPS)
+- **AVX2 SIMD & Auto-Detected Worker Threads** (`CMakeLists.txt`, `eidolon/core/thread_pool.h`, `src/core/thread_pool.c`):
+  - Enabled `/O2 /Oi /Ot /arch:AVX2` on MSVC Release builds (`-O3` on GCC/Clang) and added `eid_hardware_concurrency()` so the GUI workstation automatically scales across all physical/logical CPU cores.
+- **Parallel Flora Regeneration & Fast Realtime Analytics** (`src/world/world.c`, `src/core/simulation.c`):
+  - Added bit-deterministic `eid_world_regenerate_nutrients_parallel()` over grid rows, tuned parallel chunk size to `64`, and added `fast_realtime_mode` (computing full 33-gene variance and FNV state hash every 10 ticks in GUI mode).
+- **Zero-Stall OpenGL 4.5 GPU Pipeline & 60 FPS Frame Budget** (`src/ui/gui_app.cpp`):
+  - Exported `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance` for automatic discrete GPU selection.
+  - Upgraded `inst_vbo` to triple-buffered persistent coherent mapped storage (`glBufferStorage` + `GLsync` fences + `glDrawArraysInstancedBaseInstance`), cached all uniform locations, skipped redundant static/paused field texture uploads, added shader early-outs, and added an adaptive `10.5 ms` 60 FPS simulation frame budget.
 
 ## [2.3.0] - 2026-12-21
 

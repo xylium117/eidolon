@@ -19,6 +19,7 @@ typedef struct eid_thread_pool eid_thread_pool_t;
 eid_thread_pool_t* eid_thread_pool_create(uint32_t num_threads);
 void eid_thread_pool_destroy(eid_thread_pool_t* pool);
 uint32_t eid_thread_pool_size(const eid_thread_pool_t* pool);
+uint32_t eid_hardware_concurrency(void);
 
 /**
  * Splits [0, count) into contiguous chunks and executes fn(start, end, user_data)

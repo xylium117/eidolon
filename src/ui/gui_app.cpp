@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -18,10 +19,18 @@
 
 #include "eidolon/analytics/lineage.h"
 #include "eidolon/behaviour/utility_ai.h"
+#include "eidolon/core/thread_pool.h"
 #include "eidolon/ecology/disturbances.h"
 #include "eidolon/persistence/checkpoint.h"
 #include "eidolon/persistence/sqlite_store.h"
 #include "eidolon/rendering/render_state.h"
+
+#ifdef _WIN32
+extern "C" {
+__declspec(dllexport) unsigned long NvOptimusEnablement = 0x00000001;
+__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
+#endif
 
 namespace {
 
@@ -125,21 +134,29 @@ void main() {
     vec3 flora = nutrient_palette(n) * (0.85 + 0.30 * flora_tex);
     vec3 col = mix(terrain, flora, clamp(u_nutrient_w, 0.0, 1.0) * (0.45 + 0.50 * n) * (1.0 - water_mask * 0.7));
     col += vec3(0.14, 0.30, 0.10) * mic * (1.0 - water_mask) * 0.20;
-    float fruit_speck = smoothstep(0.45, 0.90, vnoise(v_uv * 58.0));
-    col += vec3(0.95, 0.58, 0.22) * fr * (0.40 + 0.60 * fruit_speck) * (1.0 - water_mask) * clamp(u_nutrient_w, 0.0, 1.0) * 0.55;
+    if (fr > 0.002 && u_nutrient_w > 0.01) {
+        float fruit_speck = smoothstep(0.45, 0.90, vnoise(v_uv * 58.0));
+        col += vec3(0.95, 0.58, 0.22) * fr * (0.40 + 0.60 * fruit_speck) * (1.0 - water_mask) * clamp(u_nutrient_w, 0.0, 1.0) * 0.55;
+    }
     col += vec3(0.08, 0.62, 0.56) * pl * water_mask * clamp(u_nutrient_w, 0.0, 1.0) * 0.85;
 
     // Decaying carrion amber clusters
-    float cr_speck = smoothstep(0.35, 0.85, vnoise(v_uv * 64.0 + vec2(u_time * 0.08)));
-    col += vec3(0.90, 0.54, 0.14) * cr * (0.65 + 0.45 * cr_speck) * clamp(u_carrion_w, 0.0, 1.0);
+    if (cr > 0.002 && u_carrion_w > 0.01) {
+        float cr_speck = smoothstep(0.35, 0.85, vnoise(v_uv * 64.0 + vec2(u_time * 0.08)));
+        col += vec3(0.90, 0.54, 0.14) * cr * (0.65 + 0.45 * cr_speck) * clamp(u_carrion_w, 0.0, 1.0);
+    }
 
     // Swirling toxic miasma
-    float tox_swirl = vnoise(v_uv * 22.0 + vec2(-u_time * 0.3, u_time * 0.2));
-    col += vec3(0.82, 0.18, 0.54) * tx * (0.70 + 0.50 * tox_swirl) * clamp(u_toxicity_w, 0.0, 1.0);
+    if (tx > 0.002 && u_toxicity_w > 0.01) {
+        float tox_swirl = vnoise(v_uv * 22.0 + vec2(-u_time * 0.3, u_time * 0.2));
+        col += vec3(0.82, 0.18, 0.54) * tx * (0.70 + 0.50 * tox_swirl) * clamp(u_toxicity_w, 0.0, 1.0);
+    }
 
     // Bioluminescent chemical pheromone filaments
-    float ph_wisp = vnoise(v_uv * 36.0 + vec2(u_time * 0.35, u_time * 0.15));
-    col += vec3(0.28, 0.72, 1.00) * ph * (0.60 + 0.60 * ph_wisp) * clamp(u_pheromone_w, 0.0, 1.0);
+    if (ph > 0.002 && u_pheromone_w > 0.01) {
+        float ph_wisp = vnoise(v_uv * 36.0 + vec2(u_time * 0.35, u_time * 0.15));
+        col += vec3(0.28, 0.72, 1.00) * ph * (0.60 + 0.60 * ph_wisp) * clamp(u_pheromone_w, 0.0, 1.0);
+    }
 
     // Optional thermal tint
     col += vec3(0.88, 0.38, 0.16) * max(tp - 0.45, 0.0) * clamp(u_temperature_w, 0.0, 1.0) * 0.48;
@@ -286,6 +303,7 @@ vec3 species_colour(float h) {
 
 void main() {
     vec2 p = v_uv;
+    if (dot(p, p) > 1.05) discard;
     float is_asleep = step(0.5, v_sleep);
     float beat = 3.5 + 7.5 * v_speed_norm;
     float wag = (1.0 - is_asleep) * 0.065 * sin(u_time * beat - p.x * 5.5 + v_hue * 25.0);
@@ -425,8 +443,12 @@ layout(binding = 0) uniform sampler2D u_scene_tex;
 uniform float u_bloom_intensity;
 
 void main() {
-    vec2 texel = 1.0 / vec2(textureSize(u_scene_tex, 0));
     vec3 base = texture(u_scene_tex, v_uv).rgb;
+    if (u_bloom_intensity < 0.01) {
+        frag_colour = vec4(base, 1.0);
+        return;
+    }
+    vec2 texel = 1.0 / vec2(textureSize(u_scene_tex, 0));
     vec3 bloom = vec3(0.0);
 
     const vec2 offsets[9] = vec2[](
@@ -1161,6 +1183,11 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     ImGui_ImplOpenGL3_Init("#version 450");
 
     eid_sim_config_t cfg = initial_config ? *initial_config : eid_sim_config_default();
+    uint32_t max_cores = eid_hardware_concurrency();
+    if (cfg.worker_threads <= 1U) {
+        cfg.worker_threads = max_cores;
+    }
+    cfg.fast_realtime_mode = true;
     eid_simulation_t sim;
     if (eid_simulation_init(&sim, &cfg) != EID_OK) {
         std::fprintf(stderr, "Failed to initialize simulation.\n");
@@ -1180,6 +1207,30 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     GLuint field_prog = link_program(kFieldVertSrc, kFieldFragSrc);
     GLuint org_prog = link_program(kOrgVertSrc, kOrgFragSrc);
     GLuint bloom_prog = link_program(kBloomVertSrc, kBloomFragSrc);
+
+    /* Cache uniform locations once at startup (zero driver lookups per frame) */
+    const GLint uf_world_rect = glGetUniformLocation(field_prog, "u_world_rect");
+    const GLint uf_cam        = glGetUniformLocation(field_prog, "u_cam");
+    const GLint uf_viewport   = glGetUniformLocation(field_prog, "u_viewport");
+    const GLint uf_nut_scale  = glGetUniformLocation(field_prog, "u_nutrient_scale");
+    const GLint uf_nut_w      = glGetUniformLocation(field_prog, "u_nutrient_w");
+    const GLint uf_tox_w      = glGetUniformLocation(field_prog, "u_toxicity_w");
+    const GLint uf_pher_w     = glGetUniformLocation(field_prog, "u_pheromone_w");
+    const GLint uf_temp_w     = glGetUniformLocation(field_prog, "u_temperature_w");
+    const GLint uf_carr_w     = glGetUniformLocation(field_prog, "u_carrion_w");
+    const GLint uf_light      = glGetUniformLocation(field_prog, "u_light");
+    const GLint uf_time       = glGetUniformLocation(field_prog, "u_time");
+    const GLint uf_sea_level  = glGetUniformLocation(field_prog, "u_sea_level");
+    const GLint uf_storm      = glGetUniformLocation(field_prog, "u_storm");
+
+    const GLint uo_cam           = glGetUniformLocation(org_prog, "u_cam");
+    const GLint uo_viewport      = glGetUniformLocation(org_prog, "u_viewport");
+    const GLint uo_time          = glGetUniformLocation(org_prog, "u_time");
+    const GLint uo_vis_mode      = glGetUniformLocation(org_prog, "u_vis_mode");
+    const GLint uo_has_highlight = glGetUniformLocation(org_prog, "u_has_highlight");
+    const GLint uo_highlight_hue = glGetUniformLocation(org_prog, "u_highlight_hue");
+
+    const GLint ub_bloom_int     = glGetUniformLocation(bloom_prog, "u_bloom_intensity");
 
     const float quad_verts[12] = {
         -1.0f, -1.0f,  1.0f, -1.0f,  1.0f,  1.0f,
@@ -1204,7 +1255,26 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
 
     glBindBuffer(GL_ARRAY_BUFFER, inst_vbo);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(cfg.max_population * sizeof(eid_organism_instance_t)), nullptr, GL_STREAM_DRAW);
+    const uint32_t kInstSlots = 3U;
+    const size_t slot_bytes = (size_t)cfg.max_population * sizeof(eid_organism_instance_t);
+    eid_organism_instance_t* mapped_inst = nullptr;
+    bool persistent_vbo = false;
+    GLsync slot_fences[3] = {nullptr, nullptr, nullptr};
+    uint32_t cur_slot = 0U;
+
+    if (glBufferStorage != nullptr && glDrawArraysInstancedBaseInstance != nullptr) {
+        const GLbitfield flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
+        glBufferStorage(GL_ARRAY_BUFFER, (GLsizeiptr)(slot_bytes * kInstSlots), nullptr, flags);
+        mapped_inst = static_cast<eid_organism_instance_t*>(
+            glMapBufferRange(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(slot_bytes * kInstSlots), flags)
+        );
+        if (mapped_inst != nullptr) {
+            persistent_vbo = true;
+        }
+    }
+    if (!persistent_vbo) {
+        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)slot_bytes, nullptr, GL_STREAM_DRAW);
+    }
     GLsizei stride = (GLsizei)sizeof(eid_organism_instance_t);
     glEnableVertexAttribArray(1);  glVertexAttribPointer(1,  2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, pos_x));        glVertexAttribDivisor(1, 1);
     glEnableVertexAttribArray(2);  glVertexAttribPointer(2,  2, GL_FLOAT, GL_FALSE, stride, (void*)offsetof(eid_organism_instance_t, vel_x));        glVertexAttribDivisor(2, 1);
@@ -1241,6 +1311,11 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     GLuint tex_plank = create_field_texture(gw, gh);
     GLuint tex_microbes = create_field_texture(gw, gh);
     GLuint tex_fruits = create_field_texture(gw, gh);
+    glActiveTexture(GL_TEXTURE5);
+    glBindTexture(GL_TEXTURE_2D, tex_elev);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.elevation);
+    bool elev_dirty = false;
+    bool fields_dirty = true;
 
     eid_sqlite_store_t* db_store = nullptr;
     bool db_recording = false;
@@ -1254,6 +1329,8 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
 
     int ticks_per_frame = 1;
     int worker_threads = (int)(sim.config.worker_threads > 0U ? sim.config.worker_threads : 1U);
+    bool frame_budget_60fps = true;
+    double last_sim_ms = 0.0;
     int vis_mode = (int)EID_VIS_SPECIES;
     float w_nutrient = 0.85f, w_carrion = 0.90f, w_toxicity = 0.85f, w_pheromone = 0.70f, w_temperature = 0.0f;
     float bloom_intensity = 0.45f;
@@ -1328,8 +1405,10 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
                     }
                 } else if (tool == WorldTool::PaintFood) {
                     eid_world_paint_nutrient(&sim.world, wp.x, wp.y, brush_radius, 4.0f);
+                    fields_dirty = true;
                 } else if (tool == WorldTool::DropToxicity) {
                     eid_world_paint_toxicity(&sim.world, wp.x, wp.y, brush_radius, 0.25f);
+                    fields_dirty = true;
                 } else if (tool == WorldTool::SpawnHerbivore) {
                     (void)eid_simulation_spawn_guild(&sim, wp.x, wp.y, 0);
                 } else if (tool == WorldTool::SpawnPredator) {
@@ -1347,12 +1426,21 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         }
 
         if (!sim.paused) {
+            auto t_sim0 = std::chrono::steady_clock::now();
             for (int s = 0; s < ticks_per_frame; ++s) {
                 eid_simulation_step(&sim);
                 if (db_recording && db_store && (sim.stats.tick % 20ULL) == 0ULL) {
                     (void)eid_sqlite_store_record_snapshot(db_store, &sim);
                 }
+                if (frame_budget_60fps && s + 1 < ticks_per_frame) {
+                    double elapsed_ms = std::chrono::duration<double, std::milli>(
+                        std::chrono::steady_clock::now() - t_sim0).count();
+                    if (elapsed_ms >= 10.5) break;
+                }
             }
+            last_sim_ms = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - t_sim0).count();
+            fields_dirty = true;
             if (hist_herb.size() >= kHistMax) {
                 hist_herb.erase(hist_herb.begin());
                 hist_pred.erase(hist_pred.begin());
@@ -1390,29 +1478,59 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             cam.center_y = sim.organisms.pos_y[selected.index];
         }
 
-        glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex_nutr);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.nutrients);
-        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, tex_tox);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.toxicity);
-        glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, tex_pher);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.pheromone);
-        glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, tex_temp);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.temperature);
-        glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, tex_carr);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.carrion);
-        glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, tex_elev);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.elevation);
-        glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, tex_plank);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.plankton);
-        glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, tex_microbes);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.microbes);
-        glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, tex_fruits);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.fruits);
+        if (elev_dirty) {
+            glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, tex_elev);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.elevation);
+            elev_dirty = false;
+        }
+        if (fields_dirty) {
+            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex_nutr);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.nutrients);
+            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, tex_tox);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.toxicity);
+            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, tex_pher);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.pheromone);
+            glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, tex_temp);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.temperature);
+            glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, tex_carr);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.carrion);
+            glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, tex_plank);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.plankton);
+            glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, tex_microbes);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.microbes);
+            glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, tex_fruits);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, (GLsizei)gw, (GLsizei)gh, GL_RED, GL_FLOAT, sim.world.fruits);
+            fields_dirty = false;
+        } else {
+            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex_nutr);
+            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, tex_tox);
+            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, tex_pher);
+            glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, tex_temp);
+            glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, tex_carr);
+            glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, tex_elev);
+            glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, tex_plank);
+            glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, tex_microbes);
+            glActiveTexture(GL_TEXTURE8); glBindTexture(GL_TEXTURE_2D, tex_fruits);
+        }
 
-        uint32_t inst_count = eid_render_snapshot_build(&snap, &sim.organisms, sim.stats.tick, (eid_vis_mode_t)vis_mode);
-        glBindBuffer(GL_ARRAY_BUFFER, inst_vbo);
-        if (inst_count > 0U) {
-            glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(inst_count * sizeof(eid_organism_instance_t)), snap.instances);
+        uint32_t inst_count = 0U;
+        uint32_t base_instance = 0U;
+        if (persistent_vbo) {
+            if (slot_fences[cur_slot] != nullptr) {
+                glClientWaitSync(slot_fences[cur_slot], GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000ULL);
+                glDeleteSync(slot_fences[cur_slot]);
+                slot_fences[cur_slot] = nullptr;
+            }
+            eid_render_snapshot_t slot_snap = snap;
+            base_instance = cur_slot * cfg.max_population;
+            slot_snap.instances = mapped_inst + base_instance;
+            inst_count = eid_render_snapshot_build(&slot_snap, &sim.organisms, sim.stats.tick, (eid_vis_mode_t)vis_mode);
+        } else {
+            inst_count = eid_render_snapshot_build(&snap, &sim.organisms, sim.stats.tick, (eid_vis_mode_t)vis_mode);
+            glBindBuffer(GL_ARRAY_BUFFER, inst_vbo);
+            if (inst_count > 0U) {
+                glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(inst_count * sizeof(eid_organism_instance_t)), snap.instances);
+            }
         }
 
         /* Pass 1: Render World + Organisms into Offscreen HDR FBO */
@@ -1425,32 +1543,38 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
 
         float t_sec = (float)glfwGetTime();
         glUseProgram(field_prog);
-        glUniform4f(glGetUniformLocation(field_prog, "u_world_rect"), 0.0f, 0.0f, sim.world.config.width, sim.world.config.height);
-        glUniform4f(glGetUniformLocation(field_prog, "u_cam"), cam.center_x, cam.center_y, cam.zoom, t_sec);
-        glUniform2f(glGetUniformLocation(field_prog, "u_viewport"), cam.viewport_w, cam.viewport_h);
-        glUniform1f(glGetUniformLocation(field_prog, "u_nutrient_scale"), sim.world.config.max_cell_nutrient);
-        glUniform1f(glGetUniformLocation(field_prog, "u_nutrient_w"), w_nutrient);
-        glUniform1f(glGetUniformLocation(field_prog, "u_toxicity_w"), w_toxicity);
-        glUniform1f(glGetUniformLocation(field_prog, "u_pheromone_w"), w_pheromone);
-        glUniform1f(glGetUniformLocation(field_prog, "u_temperature_w"), w_temperature);
-        glUniform1f(glGetUniformLocation(field_prog, "u_carrion_w"), w_carrion);
-        glUniform1f(glGetUniformLocation(field_prog, "u_light"), sim.world.current_light);
-        glUniform1f(glGetUniformLocation(field_prog, "u_time"), t_sec);
-        glUniform1f(glGetUniformLocation(field_prog, "u_sea_level"), sim.world.sea_level);
-        glUniform4f(glGetUniformLocation(field_prog, "u_storm"), sim.world.storm_x, sim.world.storm_y, sim.world.storm_radius, 1.0f);
+        glUniform4f(uf_world_rect, 0.0f, 0.0f, sim.world.config.width, sim.world.config.height);
+        glUniform4f(uf_cam, cam.center_x, cam.center_y, cam.zoom, t_sec);
+        glUniform2f(uf_viewport, cam.viewport_w, cam.viewport_h);
+        glUniform1f(uf_nut_scale, sim.world.config.max_cell_nutrient);
+        glUniform1f(uf_nut_w, w_nutrient);
+        glUniform1f(uf_tox_w, w_toxicity);
+        glUniform1f(uf_pher_w, w_pheromone);
+        glUniform1f(uf_temp_w, w_temperature);
+        glUniform1f(uf_carr_w, w_carrion);
+        glUniform1f(uf_light, sim.world.current_light);
+        glUniform1f(uf_time, t_sec);
+        glUniform1f(uf_sea_level, sim.world.sea_level);
+        glUniform4f(uf_storm, sim.world.storm_x, sim.world.storm_y, sim.world.storm_radius, 1.0f);
         glBindVertexArray(quad_vao);
         glDrawArrays(GL_TRIANGLES, 0, 6);
 
         if (inst_count > 0U) {
             glUseProgram(org_prog);
-            glUniform4f(glGetUniformLocation(org_prog, "u_cam"), cam.center_x, cam.center_y, cam.zoom, t_sec);
-            glUniform2f(glGetUniformLocation(org_prog, "u_viewport"), cam.viewport_w, cam.viewport_h);
-            glUniform1f(glGetUniformLocation(org_prog, "u_time"), t_sec);
-            glUniform1i(glGetUniformLocation(org_prog, "u_vis_mode"), vis_mode);
-            glUniform1i(glGetUniformLocation(org_prog, "u_has_highlight"), highlight_species_id != 0U ? 1 : 0);
-            glUniform1f(glGetUniformLocation(org_prog, "u_highlight_hue"), species_hue_f(highlight_species_id));
+            glUniform4f(uo_cam, cam.center_x, cam.center_y, cam.zoom, t_sec);
+            glUniform2f(uo_viewport, cam.viewport_w, cam.viewport_h);
+            glUniform1f(uo_time, t_sec);
+            glUniform1i(uo_vis_mode, vis_mode);
+            glUniform1i(uo_has_highlight, highlight_species_id != 0U ? 1 : 0);
+            glUniform1f(uo_highlight_hue, species_hue_f(highlight_species_id));
             glBindVertexArray(org_vao);
-            glDrawArraysInstanced(GL_TRIANGLES, 0, 6, (GLsizei)inst_count);
+            if (persistent_vbo) {
+                glDrawArraysInstancedBaseInstance(GL_TRIANGLES, 0, 6, (GLsizei)inst_count, (GLuint)base_instance);
+                slot_fences[cur_slot] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+                cur_slot = (cur_slot + 1U) % kInstSlots;
+            } else {
+                glDrawArraysInstanced(GL_TRIANGLES, 0, 6, (GLsizei)inst_count);
+            }
         }
 
         /* Pass 2: Bioluminescent Bloom Composite to Screen */
@@ -1459,7 +1583,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         glUseProgram(bloom_prog);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, scene_tex);
-        glUniform1f(glGetUniformLocation(bloom_prog, "u_bloom_intensity"), bloom_intensity);
+        glUniform1f(ub_bloom_int, bloom_intensity);
         glBindVertexArray(quad_vao);
         glDrawArrays(GL_TRIANGLES, 0, 6);
 
@@ -1534,9 +1658,12 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             selected = eid_handle_invalid();
             selected_org_id = 0ULL;
             highlight_species_id = 0U;
+            elev_dirty = true;
+            fields_dirty = true;
         }
         ImGui::SliderInt("Ticks/Frame", &ticks_per_frame, 1, 16);
-        if (ImGui::SliderInt("Worker Threads", &worker_threads, 1, 8)) {
+        ImGui::Checkbox("60 FPS Frame Budget", &frame_budget_60fps);
+        if (ImGui::SliderInt("Worker Threads", &worker_threads, 1, (int)max_cores)) {
             eid_simulation_set_threads(&sim, (uint32_t)worker_threads);
         }
 
@@ -1711,7 +1838,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
         ImGui::SetNextWindowSize(ImVec2((float)fb_w - 24.0f, 212.0f), ImGuiCond_FirstUseEver);
         ImGui::Begin("Scientific Figures & Biosphere Analytics");
         ImGui::Text(
-            "Tick: %llu | Pop: %u (H:%u P:%u S:%u Sym:%u Par:%u Inf:%u) | Sp: %u | O2:%.1f%% CO2:%.2f%% | Light:%.0f%% | Epoch#%u Sea:%.2f Volc:%.0f%% | FPS:%.1f",
+            "Tick: %llu | Pop: %u (H:%u P:%u S:%u Sym:%u Par:%u Inf:%u) | Sp: %u | O2:%.1f%% CO2:%.2f%% | Light:%.0f%% | Epoch#%u Sea:%.2f Volc:%.0f%% | Sim:%.1fms FPS:%.1f",
             (unsigned long long)sim.stats.tick,
             sim.stats.population, sim.stats.herbivore_count, sim.stats.predator_count,
             sim.stats.scavenger_count, sim.stats.symbiont_count, sim.stats.parasite_count,
@@ -1719,7 +1846,7 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
             sim.stats.oxygen * 100.0f, sim.stats.co2 * 100.0f,
             sim.stats.current_light * 100.0f,
             sim.stats.epoch_index, sim.stats.sea_level, sim.stats.volcanic_activity * 100.0f,
-            ImGui::GetIO().Framerate
+            last_sim_ms, ImGui::GetIO().Framerate
         );
 
         if (ImGui::BeginTabBar("FiguresTabBar")) {
@@ -1992,6 +2119,13 @@ extern "C" int eid_gui_run(const eid_sim_config_t* initial_config, const char* s
     }
 
     if (db_store) eid_sqlite_store_close(db_store);
+    for (uint32_t s = 0U; s < kInstSlots; ++s) {
+        if (slot_fences[s] != nullptr) glDeleteSync(slot_fences[s]);
+    }
+    if (persistent_vbo) {
+        glBindBuffer(GL_ARRAY_BUFFER, inst_vbo);
+        glUnmapBuffer(GL_ARRAY_BUFFER);
+    }
     glDeleteFramebuffers(1, &scene_fbo);
     glDeleteTextures(1, &scene_tex);
     glDeleteTextures(1, &tex_nutr);

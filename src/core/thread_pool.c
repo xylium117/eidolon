@@ -8,7 +8,23 @@
 #include <windows.h>
 #else
 #include <pthread.h>
+#include <unistd.h>
 #endif
+
+uint32_t eid_hardware_concurrency(void) {
+    uint32_t n = 4U;
+#if defined(_WIN32)
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    n = (uint32_t)si.dwNumberOfProcessors;
+#else
+    long res = sysconf(_SC_NPROCESSORS_ONLN);
+    n = (res > 0) ? (uint32_t)res : 4U;
+#endif
+    if (n < 1U) n = 1U;
+    if (n > 32U) n = 32U;
+    return n;
+}
 
 struct eid_thread_pool {
     uint32_t num_threads;
