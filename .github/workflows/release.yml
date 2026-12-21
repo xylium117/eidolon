@@ -1,10 +1,20 @@
-name: Eidolon Release
+name: Release
 
 on:
   push:
     tags:
       - "v*.*.*"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to release (e.g., v2.3.1)"
+        required: true
+        type: string
+      dry_run:
+        description: "Dry run (stage artifacts without publishing GitHub Release)"
+        required: false
+        type: boolean
+        default: true
 
 concurrency:
   group: release-${{ github.ref }}
@@ -14,8 +24,48 @@ permissions:
   contents: write
 
 jobs:
+  # ===========================================================================
+  # Stage 1: Validate Version, Changelog & Full CTest Gate
+  # ===========================================================================
+  validate:
+    name: Validate Release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract version metadata
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VER="${{ github.event.inputs.version }}"
+          else
+            VER="${GITHUB_REF#refs/tags/}"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if [[ "$VER" == *"-"* ]]; then
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Release CTest Gate
+        run: |
+          cmake -S . -B build_gate -DCMAKE_BUILD_TYPE=Release -DEIDOLON_BUILD_TESTS=ON -DEIDOLON_ENABLE_GUI=OFF -DEIDOLON_ENABLE_SQLITE=OFF
+          cmake --build build_gate --parallel
+          ctest --test-dir build_gate --output-on-failure
+
+  # ===========================================================================
+  # Stage 2: Cross-Platform Binary Packaging & SHA-256 Checksums
+  # ===========================================================================
   package:
-    name: Package ${{ matrix.name }}
+    name: Package (${{ matrix.name }})
+    needs: [validate]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -23,53 +73,68 @@ jobs:
         include:
           - name: linux-x64
             os: ubuntu-latest
-            build_type: Release
           - name: macos-arm64
             os: macos-latest
-            build_type: Release
           - name: windows-x64
             os: windows-latest
-            build_type: Release
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configure
+      - name: Configure & Build
         run: |
-          cmake -S . -B build \
-            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
-            -DEIDOLON_BUILD_TESTS=OFF \
-            -DEIDOLON_ENABLE_GUI=OFF \
-            -DEIDOLON_ENABLE_SQLITE=OFF
-
-      - name: Build
-        run: cmake --build build --config ${{ matrix.build_type }} --parallel
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEIDOLON_BUILD_TESTS=OFF -DEIDOLON_ENABLE_GUI=OFF -DEIDOLON_ENABLE_SQLITE=OFF
+          cmake --build build --config Release --parallel
 
       - name: Stage artifact (Unix)
         if: runner.os != 'Windows'
         run: |
+          VER="${{ needs.validate.outputs.version }}"
           mkdir -p dist
           cp build/eidolon README.md LICENSE CHANGELOG.md dist/
           cp -r experiments database/schema dist/
-          tar -czf eidolon-${{ github.ref_name }}-${{ matrix.name }}.tar.gz -C dist .
-          shasum -a 256 eidolon-${{ github.ref_name }}-${{ matrix.name }}.tar.gz > eidolon-${{ github.ref_name }}-${{ matrix.name }}.sha256
+          tar -czf "eidolon-${VER}-${{ matrix.name }}.tar.gz" -C dist .
+          shasum -a 256 "eidolon-${VER}-${{ matrix.name }}.tar.gz" > "eidolon-${VER}-${{ matrix.name }}.tar.gz.sha256"
 
       - name: Stage artifact (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $ver = "${{ needs.validate.outputs.version }}"
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item build/Release/eidolon.exe, README.md, LICENSE, CHANGELOG.md dist/
           Copy-Item -Recurse experiments, database/schema dist/
-          $zip = "eidolon-${{ github.ref_name }}-${{ matrix.name }}.zip"
+          $zip = "eidolon-$ver-${{ matrix.name }}.zip"
           Compress-Archive -Path dist/* -DestinationPath $zip -Force
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
           "$hash  $zip" | Out-File -Encoding ascii "$zip.sha256"
 
-      - name: Upload Release Asset
+      - name: Upload staged package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.name }}
+          path: eidolon-*
+
+  # ===========================================================================
+  # Stage 3: Publish GitHub Release
+  # ===========================================================================
+  publish:
+    name: Publish GitHub Release
+    needs: [validate, package]
+    if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all staged packages
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.validate.outputs.version }}
+          prerelease: ${{ needs.validate.outputs.is_prerelease }}
           generate_release_notes: true
-          files: |
-            eidolon-${{ github.ref_name }}-${{ matrix.name }}.*
+          files: artifacts/eidolon-*
