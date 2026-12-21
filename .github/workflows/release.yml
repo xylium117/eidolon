@@ -128,6 +128,23 @@ jobs:
     if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository for CHANGELOG notes
+        uses: actions/checkout@v7
+
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          REL_VER: ${{ needs.validate.outputs.version }}
+        run: |
+          python3 - <<'EOF'
+          import os, re
+          ver = os.environ["REL_VER"].lstrip("v")
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(rf"^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.S | re.M)
+          notes = m.group(1).strip() if m else f"Release {os.environ['REL_VER']}"
+          open("release_notes.md", "w", encoding="utf-8").write(notes + "\n")
+          print(f"Extracted release notes for v{ver} ({len(notes)} chars)")
+          EOF
+
       - name: Download all staged packages
         uses: actions/download-artifact@v4
         with:
@@ -138,6 +155,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.validate.outputs.version }}
+          name: Eidolon ${{ needs.validate.outputs.version }}
+          body_path: release_notes.md
           prerelease: ${{ needs.validate.outputs.is_prerelease }}
           generate_release_notes: true
           files: artifacts/eidolon-*
