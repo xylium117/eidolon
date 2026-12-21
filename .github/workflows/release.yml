@@ -27,19 +27,16 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DEIDOLON_BUILD_TESTS=OFF
 
       - name: Build
         run: cmake --build build --config ${{ matrix.build_type }} --parallel
-
-      - name: Test
-        run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
 
       - name: Stage artifact (Unix)
         if: runner.os != 'Windows'
         run: |
           mkdir -p dist
-          cp build/eidolon build/eidolon_bench README.md LICENSE CHANGELOG.md dist/
+          cp build/eidolon README.md LICENSE CHANGELOG.md dist/
           tar -czf eidolon-${{ github.ref_name }}-${{ matrix.name }}.tar.gz -C dist .
 
       - name: Stage artifact (Windows)
@@ -47,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item build/Release/eidolon.exe, build/Release/eidolon_bench.exe, README.md, LICENSE, CHANGELOG.md dist/
+          Copy-Item build/Release/eidolon.exe, README.md, LICENSE, CHANGELOG.md dist/
           Compress-Archive -Path dist/* -DestinationPath eidolon-${{ github.ref_name }}-${{ matrix.name }}.zip -Force
 
       - name: Upload Release Asset

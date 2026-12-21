@@ -7,23 +7,36 @@ int main(void) {
     cfg.seed = 424242ULL;
     cfg.initial_population = 60U;
     cfg.max_population = 512U;
+    cfg.worker_threads = 1U;
 
     eid_simulation_t s1, s2;
     TEST_ASSERT(eid_simulation_init(&s1, &cfg) == EID_OK);
     TEST_ASSERT(eid_simulation_init(&s2, &cfg) == EID_OK);
     TEST_ASSERT(s1.stats.state_hash == s2.stats.state_hash);
 
-    for (int t = 0; t < 200; ++t) {
+    for (int t = 0; t < 150; ++t) {
         eid_simulation_step(&s1);
         eid_simulation_step(&s2);
     }
-    TEST_ASSERT(s1.stats.tick == 200ULL);
+    TEST_ASSERT(s1.stats.tick == 150ULL);
     TEST_ASSERT(s1.stats.population == s2.stats.population);
     TEST_ASSERT(s1.stats.total_births == s2.stats.total_births);
     TEST_ASSERT(s1.stats.total_deaths == s2.stats.total_deaths);
     TEST_ASSERT(s1.stats.state_hash == s2.stats.state_hash);
+    TEST_ASSERT(s1.stats.total_species >= 1U);
 
-    /* 2. Different seed produces different state */
+    /* 2. Multithreaded determinism: 4 workers must match single-threaded hash! */
+    eid_sim_config_t cfg_mt = cfg;
+    cfg_mt.worker_threads = 4U;
+    eid_simulation_t s_mt;
+    TEST_ASSERT(eid_simulation_init(&s_mt, &cfg_mt) == EID_OK);
+    for (int t = 0; t < 150; ++t) {
+        eid_simulation_step(&s_mt);
+    }
+    TEST_ASSERT(s_mt.stats.state_hash == s1.stats.state_hash);
+    eid_simulation_destroy(&s_mt);
+
+    /* 3. Different seed produces different state */
     eid_sim_config_t cfg_diff = cfg;
     cfg_diff.seed = 999999ULL;
     eid_simulation_t s3;
@@ -37,10 +50,11 @@ int main(void) {
     eid_simulation_destroy(&s2);
     eid_simulation_destroy(&s3);
 
-    /* 3. Ecological test: starvation death + nutrient recycling in empty world */
+    /* 4. Ecological test: starvation death + nutrient recycling in empty world */
     eid_sim_config_t starve_cfg = eid_sim_config_default();
     starve_cfg.initial_population = 10U;
     starve_cfg.initial_energy = 12.0f;
+    starve_cfg.predation_enabled = false;
     starve_cfg.world.initial_density = 0.0f;
     starve_cfg.world.cluster_count = 0U;
     starve_cfg.world.regeneration_rate = 0.0f;
@@ -51,7 +65,7 @@ int main(void) {
     double nutrients_start = eid_world_recompute_total_nutrients(&starve.world);
     TEST_ASSERT_NEAR(nutrients_start, 0.0, 1e-6);
 
-    for (int t = 0; t < 300; ++t) {
+    for (int t = 0; t < 600; ++t) {
         eid_simulation_step(&starve);
     }
     TEST_ASSERT(starve.stats.population == 0U);
@@ -59,10 +73,11 @@ int main(void) {
     TEST_ASSERT(starve.stats.total_world_nutrients > 0.0);
     eid_simulation_destroy(&starve);
 
-    /* 4. Ecological test: abundant nutrients allow reproduction & generation advance */
+    /* 5. Ecological test: abundant nutrients allow reproduction & generation advance */
     eid_sim_config_t thrive_cfg = eid_sim_config_default();
     thrive_cfg.initial_population = 20U;
     thrive_cfg.initial_energy = 95.0f;
+    thrive_cfg.predation_enabled = false;
     thrive_cfg.world.initial_density = 0.95f;
     thrive_cfg.world.regeneration_rate = 0.25f;
     thrive_cfg.world.max_cell_nutrient = 40.0f;

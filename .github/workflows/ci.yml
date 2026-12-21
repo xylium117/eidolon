@@ -18,16 +18,19 @@ jobs:
           - name: Ubuntu GCC Release
             os: ubuntu-latest
             cc: gcc
+            cxx: g++
             build_type: Release
             extra_flags: ""
           - name: Ubuntu Clang Debug (ASan + UBSan)
             os: ubuntu-latest
             cc: clang
+            cxx: clang++
             build_type: Debug
             extra_flags: "-fsanitize=address,undefined -fno-omit-frame-pointer"
           - name: Windows MSVC Release
             os: windows-latest
             cc: ""
+            cxx: ""
             build_type: Release
             extra_flags: ""
 
@@ -39,15 +42,18 @@ jobs:
         if: runner.os != 'Windows'
         env:
           CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
         run: |
           cmake -S . -B build \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+            -DEIDOLON_BUILD_TESTS=ON \
             -DCMAKE_C_FLAGS="${{ matrix.extra_flags }}" \
+            -DCMAKE_CXX_FLAGS="${{ matrix.extra_flags }}" \
             -DCMAKE_EXE_LINKER_FLAGS="${{ matrix.extra_flags }}"
 
       - name: Configure CMake (Windows)
         if: runner.os == 'Windows'
-        run: cmake -S . -B build
+        run: cmake -S . -B build -DEIDOLON_BUILD_TESTS=ON
 
       - name: Build
         run: cmake --build build --config ${{ matrix.build_type }} --parallel
@@ -59,10 +65,10 @@ jobs:
         if: matrix.build_type == 'Release'
         shell: bash
         run: |
-          if [ -x ./build/eidolon_bench ]; then
-            ./build/eidolon_bench
-          elif [ -x ./build/Release/eidolon_bench.exe ]; then
-            ./build/Release/eidolon_bench.exe
+          if [ -x ./build/eidolon ]; then
+            ./build/eidolon benchmark
+          elif [ -x ./build/Release/eidolon.exe ]; then
+            ./build/Release/eidolon.exe benchmark
           fi
 
   validate-sql:

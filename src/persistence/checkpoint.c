@@ -27,17 +27,13 @@ static bool read_all(FILE* f, void* ptr, size_t size, size_t count) {
 }
 
 eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) {
-    if (!sim || !path) {
-        return EID_ERR_INVALID_ARG;
-    }
+    if (!sim || !path) return EID_ERR_INVALID_ARG;
     FILE* f = fopen(path, "wb");
-    if (!f) {
-        return EID_ERR_IO;
-    }
+    if (!f) return EID_ERR_IO;
 
     eid_checkpoint_header_t hdr;
     hdr.magic = EIDOLON_CHECKPOINT_MAGIC;
-    hdr.version = EIDOLON_CHECKPOINT_VERSION;
+    hdr.version = 2U;
     hdr.gene_count = EID_GENE_COUNT;
     hdr.cell_count = sim->world.cell_count;
     hdr.high_water = sim->organisms.high_water;
@@ -53,6 +49,14 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
     ok = ok && write_all(f, &sim->stats, sizeof(sim->stats), 1);
     ok = ok && write_all(f, sim->world.nutrients, sizeof(float), hdr.cell_count);
     ok = ok && write_all(f, sim->world.temperature, sizeof(float), hdr.cell_count);
+    ok = ok && write_all(f, sim->world.toxicity, sizeof(float), hdr.cell_count);
+    ok = ok && write_all(f, sim->world.pheromone, sizeof(float), hdr.cell_count);
+
+    /* Persist species registry */
+    ok = ok && write_all(f, &sim->species.count, sizeof(uint32_t), 1);
+    ok = ok && write_all(f, &sim->species.active_count, sizeof(uint32_t), 1);
+    ok = ok && write_all(f, &sim->species.next_species_id, sizeof(uint32_t), 1);
+    ok = ok && write_all(f, sim->species.records, sizeof(eid_species_record_t), sim->species.count);
 
     const eid_organism_store_t* o = &sim->organisms;
     ok = ok && write_all(f, &o->next_id, sizeof(o->next_id), 1);
@@ -88,25 +92,19 @@ eid_status_t eid_checkpoint_save(const eid_simulation_t* sim, const char* path) 
     ok = ok && write_all(f, o->sensed_grad_y, sizeof(float), hw);
     ok = ok && write_all(f, o->genomes, sizeof(eid_genome_t), hw);
 
-    if (fclose(f) != 0 || !ok) {
-        return EID_ERR_IO;
-    }
+    if (fclose(f) != 0 || !ok) return EID_ERR_IO;
     return EID_OK;
 }
 
 eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
-    if (!sim || !path) {
-        return EID_ERR_INVALID_ARG;
-    }
+    if (!sim || !path) return EID_ERR_INVALID_ARG;
     FILE* f = fopen(path, "rb");
-    if (!f) {
-        return EID_ERR_IO;
-    }
+    if (!f) return EID_ERR_IO;
 
     eid_checkpoint_header_t hdr;
     if (!read_all(f, &hdr, sizeof(hdr), 1) ||
         hdr.magic != EIDOLON_CHECKPOINT_MAGIC ||
-        hdr.version != EIDOLON_CHECKPOINT_VERSION ||
+        hdr.version != 2U ||
         hdr.gene_count != EID_GENE_COUNT) {
         fclose(f);
         return EID_ERR_INVALID_ARG;
@@ -136,6 +134,19 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
     ok = ok && read_all(f, &sim->stats, sizeof(sim->stats), 1);
     ok = ok && read_all(f, sim->world.nutrients, sizeof(float), hdr.cell_count);
     ok = ok && read_all(f, sim->world.temperature, sizeof(float), hdr.cell_count);
+    ok = ok && read_all(f, sim->world.toxicity, sizeof(float), hdr.cell_count);
+    ok = ok && read_all(f, sim->world.pheromone, sizeof(float), hdr.cell_count);
+
+    uint32_t sp_count = 0U;
+    ok = ok && read_all(f, &sp_count, sizeof(uint32_t), 1);
+    ok = ok && read_all(f, &sim->species.active_count, sizeof(uint32_t), 1);
+    ok = ok && read_all(f, &sim->species.next_species_id, sizeof(uint32_t), 1);
+    if (sp_count <= sim->species.capacity) {
+        sim->species.count = sp_count;
+        ok = ok && read_all(f, sim->species.records, sizeof(eid_species_record_t), sp_count);
+    } else {
+        ok = false;
+    }
 
     eid_organism_store_t* o = &sim->organisms;
     o->high_water = hdr.high_water;
@@ -179,6 +190,7 @@ eid_status_t eid_checkpoint_load(eid_simulation_t* sim, const char* path) {
         return EID_ERR_NUMERIC;
     }
     (void)eid_world_recompute_total_nutrients(&sim->world);
+    eid_spatial_grid_rebuild(&sim->spatial_grid, &sim->organisms);
     return EID_OK;
 }
 
@@ -187,13 +199,9 @@ eid_status_t eid_export_sql_snapshot(
     const char* experiment_name,
     const char* path
 ) {
-    if (!sim || !path) {
-        return EID_ERR_INVALID_ARG;
-    }
+    if (!sim || !path) return EID_ERR_INVALID_ARG;
     FILE* f = fopen(path, "w");
-    if (!f) {
-        return EID_ERR_IO;
-    }
+    if (!f) return EID_ERR_IO;
     const char* name = experiment_name ? experiment_name : "eidolon_experiment";
     fprintf(f, "-- Eidolon SQL Snapshot Export (tick %" PRIu64 ")\n", sim->stats.tick);
     fprintf(f, "BEGIN;\n");
@@ -204,22 +212,12 @@ eid_status_t eid_export_sql_snapshot(
         "total_mutations, total_energy, total_nutrients, mean_generation, genetic_variance, state_hash) "
         "VALUES ('%s', %" PRIu64 ", %" PRIu64 ", %u, %" PRIu64 ", %" PRIu64 ", "
         "%" PRIu64 ", %.4f, %.4f, %.4f, %.6f, '%016" PRIx64 "');\n",
-        name,
-        sim->config.seed,
-        sim->stats.tick,
-        sim->stats.population,
-        sim->stats.total_births,
-        sim->stats.total_deaths,
-        sim->stats.total_mutations,
-        sim->stats.total_organism_energy,
-        sim->stats.total_world_nutrients,
-        sim->stats.mean_generation,
-        sim->stats.genetic_variance,
-        sim->stats.state_hash
+        name, sim->config.seed, sim->stats.tick, sim->stats.population,
+        sim->stats.total_births, sim->stats.total_deaths, sim->stats.total_mutations,
+        sim->stats.total_organism_energy, sim->stats.total_world_nutrients,
+        sim->stats.mean_generation, sim->stats.genetic_variance, sim->stats.state_hash
     );
     fprintf(f, "COMMIT;\n");
-    if (fclose(f) != 0) {
-        return EID_ERR_IO;
-    }
+    if (fclose(f) != 0) return EID_ERR_IO;
     return EID_OK;
 }

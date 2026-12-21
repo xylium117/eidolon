@@ -22,6 +22,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.0] - 2026-12-21
 
 ### Added
+- **Singular Unified Executable (`eidolon.exe`)**: Launches the interactive OpenGL 4.5 + Dear ImGui Research Workstation by default, and supports `run`, `sweep`, and `benchmark` CLI modes.
+- **Full Live Ecology in `eid_simulation_step()`**:
+  - Wired `eid_spatial_grid_t`, `eid_ecology_resolve_predation()`, `eid_species_registry_t`, `eid_utility_evaluate()`, and `eid_analytics_compute()` directly into every tick.
+  - Added **Toxicity** and **Chemical Pheromone** scalar fields with stable diffusion, decay, organism pheromone emission, and toxicity resistance/damage.
+  - Added portable C17 **worker thread pool** (`src/core/thread_pool.c`) with bit-for-bit deterministic parallel sensing & movement.
+- **Real-Time OpenGL 4.5 + GLSL + Dear ImGui Workstation** (`src/ui/gui_app.cpp`):
+  - Dynamic `GL_R32F` field textures with toggleable Nutrient, Toxicity, Pheromone, and Temperature shader layers.
+  - GPU-instanced procedural SDF organism rendering with 12 visualization modes.
+  - Interactive tools: Inspect + Camera Follow, Paint Food, Drop Toxicity, Spawn Herbivore, Spawn Predator.
+  - Panels: Lab Controls, Organism Inspector (all 18 genes), Phylogenetic Species Tree, and Evolution & Ecology Dashboard.
+- **Live SQLite3 Persistence** (`src/persistence/sqlite_store.c`): Streams live snapshots and species lineage records directly to `.db` files from both GUI and CLI (`--sqlite`).
 - **Autonomous Intelligence** (`eidolon/behaviour/`):
   - Lightweight fixed-topology evolvable neural network (`8 -> 6 -> 4`, 82 floats, `tanh` activations) with deterministic initialization, mutation, and inference.
   - Utility-based decision engine scoring `WANDER`, `FORAGE`, `FLEE`, `HUNT`, `FOLLOW_SIGNAL`, `REPRODUCE`, and `REST`.
@@ -29,10 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Configurable `RESOURCE_COLLAPSE`, `NUTRIENT_INFLUX`, and `TEMP_SHIFT` disturbances.
   - Predator-prey interaction resolution with feeding-preference threshold, size check, attack energy cost, and probabilistic capture/escape.
 - **Experimental Framework & Offline Analysis**:
+  - C JSON config loader, multi-seed batch sweep runner, and built-in benchmark (`src/experiment/batch.c`).
   - Experiment presets: `experiments/default.json`, `experiments/resource_scarcity.json`, `experiments/mutation_sweep.json`.
   - Offline Python analysis & SQLite ingestion utility: `tools/analysis/analyze_run.py`.
 - **Tests**:
-  - Added `test_ecology_ai` (9/9 total CTest suites).
+  - Added `test_ecology_ai` and 4-thread determinism verification in `test_simulation` (9/9 CTest suites).
 
 ## [0.2.0] - 2026-12-21
 

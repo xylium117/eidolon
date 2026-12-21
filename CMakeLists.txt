@@ -2,24 +2,29 @@ cmake_minimum_required(VERSION 3.16)
 project(eidolon
     VERSION 1.0.0
     DESCRIPTION "Eidolon - Artificial Life and Evolutionary Ecosystem Simulator"
-    LANGUAGES C
+    LANGUAGES C CXX
 )
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
-option(EIDOLON_BUILD_TESTS "Build Eidolon unit, numerical, and deterministic tests" ON)
-option(EIDOLON_BUILD_BENCHMARKS "Build Eidolon performance benchmark executable" ON)
-option(EIDOLON_BUILD_VIEWER "Build OpenGL/GLFW/GLAD interactive viewer" OFF)
-option(EIDOLON_BUILD_GUI "Build full Dear ImGui + OpenGL Research Workstation GUI" OFF)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
+option(EIDOLON_BUILD_TESTS "Build Eidolon CTest unit/integration executables" OFF)
+option(EIDOLON_ENABLE_GUI "Enable OpenGL 4.5 + GLFW + Dear ImGui workstation if available" ON)
+option(EIDOLON_ENABLE_SQLITE "Enable live SQLite persistence if sqlite3 is available" ON)
+
+# Core simulation engine: 100% portable C17
 add_library(eidolon_core STATIC
     src/core/rng.c
     src/core/allocator.c
     src/core/entity.c
     src/core/timestep.c
     src/core/hash.c
+    src/core/thread_pool.c
     src/genetics/genome.c
     src/genetics/speciation.c
     src/behaviour/neural_network.c
@@ -31,6 +36,8 @@ add_library(eidolon_core STATIC
     src/analytics/analytics.c
     src/rendering/render_state.c
     src/persistence/checkpoint.c
+    src/persistence/sqlite_store.c
+    src/experiment/batch.c
     src/core/simulation.c
 )
 
@@ -44,27 +51,55 @@ if(MSVC)
     target_compile_definitions(eidolon_core PRIVATE _CRT_SECURE_NO_WARNINGS)
 else()
     target_compile_options(eidolon_core PRIVATE -Wall -Wextra -Wpedantic)
-    target_link_libraries(eidolon_core PUBLIC m)
+    find_package(Threads REQUIRED)
+    target_link_libraries(eidolon_core PUBLIC m Threads::Threads)
 endif()
 
-add_executable(eidolon src/main.c)
+# Optional live SQLite persistence
+if(EIDOLON_ENABLE_SQLITE)
+    find_package(unofficial-sqlite3 CONFIG QUIET)
+    if(unofficial-sqlite3_FOUND)
+        target_compile_definitions(eidolon_core PUBLIC EIDOLON_HAS_SQLITE=1)
+        target_link_libraries(eidolon_core PUBLIC unofficial::sqlite3::sqlite3)
+        message(STATUS "Eidolon: Live SQLite3 persistence ENABLED (vcpkg)")
+    else()
+        find_package(SQLite3 QUIET)
+        if(SQLite3_FOUND)
+            target_compile_definitions(eidolon_core PUBLIC EIDOLON_HAS_SQLITE=1)
+            target_link_libraries(eidolon_core PUBLIC SQLite::SQLite3)
+            message(STATUS "Eidolon: Live SQLite3 persistence ENABLED (system)")
+        else()
+            message(STATUS "Eidolon: SQLite3 not found; building without live SQLite")
+        endif()
+    endif()
+endif()
+
+# Singular unified executable: GUI (default) + headless CLI + sweep + benchmark
+add_executable(eidolon
+    src/main.c
+    src/ui/gui_app.cpp
+)
 target_link_libraries(eidolon PRIVATE eidolon_core)
+
+if(EIDOLON_ENABLE_GUI)
+    find_package(glfw3 CONFIG QUIET)
+    find_package(glad CONFIG QUIET)
+    find_package(imgui CONFIG QUIET)
+    find_package(OpenGL QUIET)
+    if(glfw3_FOUND AND glad_FOUND AND imgui_FOUND AND OpenGL_FOUND)
+        target_compile_definitions(eidolon PRIVATE EIDOLON_HAS_GUI=1)
+        target_link_libraries(eidolon PRIVATE glfw glad::glad imgui::imgui OpenGL::GL)
+        message(STATUS "Eidolon: OpenGL 4.5 + GLFW + Dear ImGui workstation ENABLED")
+    else()
+        message(STATUS "Eidolon: GUI packages not found; building headless-only eidolon executable")
+    endif()
+endif()
+
 if(MSVC)
     target_compile_options(eidolon PRIVATE /W4)
     target_compile_definitions(eidolon PRIVATE _CRT_SECURE_NO_WARNINGS)
 else()
-    target_compile_options(eidolon PRIVATE -Wall -Wextra -Wpedantic)
-endif()
-
-if(EIDOLON_BUILD_BENCHMARKS)
-    add_executable(eidolon_bench benchmarks/bench_sim.c)
-    target_link_libraries(eidolon_bench PRIVATE eidolon_core)
-    if(MSVC)
-        target_compile_options(eidolon_bench PRIVATE /W4)
-        target_compile_definitions(eidolon_bench PRIVATE _CRT_SECURE_NO_WARNINGS)
-    else()
-        target_compile_options(eidolon_bench PRIVATE -Wall -Wextra -Wpedantic)
-    endif()
+    target_compile_options(eidolon PRIVATE -Wall -Wextra)
 endif()
 
 if(EIDOLON_BUILD_TESTS)
@@ -93,34 +128,4 @@ if(EIDOLON_BUILD_TESTS)
         endif()
         add_test(NAME ${test_name} COMMAND ${test_name})
     endforeach()
-endif()
-
-if(EIDOLON_BUILD_VIEWER)
-    find_package(glfw3 CONFIG REQUIRED)
-    find_package(glad CONFIG REQUIRED)
-    add_executable(eidolon_viewer src/rendering/viewer.c)
-    target_link_libraries(eidolon_viewer PRIVATE eidolon_core glfw glad::glad)
-    if(MSVC)
-        target_compile_options(eidolon_viewer PRIVATE /W4)
-        target_compile_definitions(eidolon_viewer PRIVATE _CRT_SECURE_NO_WARNINGS)
-    else()
-        target_compile_options(eidolon_viewer PRIVATE -Wall -Wextra -Wpedantic)
-    endif()
-endif()
-
-if(EIDOLON_BUILD_GUI)
-    enable_language(CXX)
-    set(CMAKE_CXX_STANDARD 17)
-    set(CMAKE_CXX_STANDARD_REQUIRED ON)
-    find_package(glfw3 CONFIG REQUIRED)
-    find_package(glad CONFIG REQUIRED)
-    find_package(imgui CONFIG REQUIRED)
-    add_executable(eidolon_gui ui/imgui_app.cpp)
-    target_link_libraries(eidolon_gui PRIVATE eidolon_core glfw glad::glad imgui::imgui)
-    if(MSVC)
-        target_compile_options(eidolon_gui PRIVATE /W4)
-        target_compile_definitions(eidolon_gui PRIVATE _CRT_SECURE_NO_WARNINGS)
-    else()
-        target_compile_options(eidolon_gui PRIVATE -Wall -Wextra -Wpedantic)
-    endif()
 endif()
