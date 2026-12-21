@@ -1,0 +1,16 @@
+# Eidolon Code Owners
+# Default owner for all files in the repository
+* @xylium117
+
+# Core C17 simulation engine, genetics, ecology & spatial partitioning
+/include/ @xylium117
+/src/ @xylium117
+
+# GLSL shaders, SQL schemas & automated tests
+/shaders/ @xylium117
+/database/ @xylium117
+/tests/ @xylium117
+
+# Build, CI/CD & repository governance
+/CMakeLists.txt @xylium117
+/.github/ @xylium117

@@ -1,0 +1,48 @@
+name: Bug Report
+description: Report a crash, numerical instability, ecological collapse, or rendering issue in Eidolon
+title: "fix(scope): "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue in **Eidolon**. Please provide reproducible details (especially RNG seed, tick count, and OS/compiler) so we can isolate it deterministically.
+  - type: input
+    id: version
+    attributes:
+      label: Eidolon Version / Commit
+      description: Output of `eidolon --help` or `git rev-parse --short HEAD`
+      placeholder: "v2.3.1 (480ebda)"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Operating System & Compiler
+      options:
+        - Windows (MSVC)
+        - Linux (GCC / Clang)
+        - macOS (AppleClang)
+    validations:
+      required: true
+  - type: input
+    id: repro_cmd
+    attributes:
+      label: Reproduction Command / Seed
+      description: Exact CLI flags, JSON config, or GUI steps
+      placeholder: "eidolon.exe run --headless --seed 42 --ticks 20000 --threads 4"
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. Actual Behaviour
+      description: Describe what happened and what you expected to happen
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console Output / Sanitizer Logs
+      description: Paste any terminal output, CTest failure, or ASan/UBSan trace
+      render: shell

@@ -1,0 +1,32 @@
+name: Feature Request
+description: Propose a new biological, ecological, rendering, or analytics capability
+title: "feat(scope): "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: subsystem
+    attributes:
+      label: Target Subsystem
+      options:
+        - World & Biogeochemistry (world)
+        - Genetics & Neuroevolution (genetics / behaviour)
+        - Ecology & Food Web (ecology)
+        - OpenGL / GLSL / ImGui Workstation (render / ui)
+        - Persistence, SQL & Checkpoints (db / checkpoint)
+        - Performance & Threading (core / spatial)
+    validations:
+      required: true
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Biological / Engineering Rationale
+      description: Explain how this improves realism, scientific validity, or simulation performance
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Proposed Design & Trade-offs
+      description: Outline data structures, mathematical equations, or UI changes
+    validations:
+      required: false

@@ -7,6 +7,13 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     name: ${{ matrix.name }}
@@ -27,6 +34,12 @@ jobs:
             cxx: clang++
             build_type: Debug
             extra_flags: "-fsanitize=address,undefined -fno-omit-frame-pointer"
+          - name: macOS AppleClang Release
+            os: macos-latest
+            cc: clang
+            cxx: clang++
+            build_type: Release
+            extra_flags: ""
           - name: Windows MSVC Release
             os: windows-latest
             cc: ""
@@ -47,13 +60,19 @@ jobs:
           cmake -S . -B build \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
             -DEIDOLON_BUILD_TESTS=ON \
+            -DEIDOLON_ENABLE_GUI=OFF \
+            -DEIDOLON_ENABLE_SQLITE=OFF \
             -DCMAKE_C_FLAGS="${{ matrix.extra_flags }}" \
             -DCMAKE_CXX_FLAGS="${{ matrix.extra_flags }}" \
             -DCMAKE_EXE_LINKER_FLAGS="${{ matrix.extra_flags }}"
 
       - name: Configure CMake (Windows)
         if: runner.os == 'Windows'
-        run: cmake -S . -B build -DEIDOLON_BUILD_TESTS=ON
+        run: |
+          cmake -S . -B build `
+            -DEIDOLON_BUILD_TESTS=ON `
+            -DEIDOLON_ENABLE_GUI=OFF `
+            -DEIDOLON_ENABLE_SQLITE=OFF
 
       - name: Build
         run: cmake --build build --config ${{ matrix.build_type }} --parallel
