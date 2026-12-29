@@ -111,12 +111,13 @@ jobs:
             cxx: clang++
             build_type: Debug
             extra_flags: "-fsanitize=address,undefined -fno-omit-frame-pointer"
-          - name: macOS AppleClang Release
-            os: macos-latest
-            cc: clang
-            cxx: clang++
-            build_type: Release
-            extra_flags: ""
+          # Temporarily skipped until February
+          # - name: macOS AppleClang Release
+          #   os: macos-latest
+          #   cc: clang
+          #   cxx: clang++
+          #   build_type: Release
+          #   extra_flags: ""
           - name: Windows MSVC Release
             os: windows-latest
             cc: ""

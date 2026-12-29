@@ -6,7 +6,6 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "chore(ci)"
-      include: "scope"
     labels:
       - "ci"
       - "dependencies"

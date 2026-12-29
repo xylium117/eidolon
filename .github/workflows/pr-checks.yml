@@ -19,7 +19,7 @@ jobs:
           python3 - <<'EOF'
           import os, re, sys
           title = os.environ["PR_TITLE"]
-          pattern = r"^(feat|fix|perf|refactor|docs|test|build|ci|chore)\([a-z0-9_-]+\): .{1,72}$"
+          pattern = r"^(feat|fix|perf|refactor|docs|test|build|ci|chore|style)\([a-z0-9_-]+\)(\([a-z0-9_-]+\))?: .{1,72}$"
           if not re.match(pattern, title):
               print(f"Invalid PR title: '{title}'")
               print("Expected: <type>(<scope>): <short imperative summary>")
