@@ -136,7 +136,7 @@ jobs:
           "$hash  $zip" | Out-File -Encoding ascii "$zip.sha256"
 
       - name: Upload staged package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.name }}
           path: eidolon-*
